@@ -884,6 +884,10 @@
         },
       };
       function obtenerSucursal() {
+        const sucursalEnUrl = new URLSearchParams(window.location.search).get("sucursal");
+        if (sucursalEnUrl === "coxen-hole" || sucursalEnUrl === "fuertes") {
+          return sucursalEnUrl;
+        }
         return localStorage.getItem(SUCURSAL_KEY) === "coxen-hole"
           ? "coxen-hole"
           : "fuertes";
@@ -896,10 +900,14 @@
         branchToggle.setAttribute("aria-label", `Sucursal actual: ${sucursal.etiqueta}. Cambiar a ${sucursal.alternativa}`);
       }
       function cambiarSucursal() {
+        const nuevaSucursal = obtenerSucursal() === "fuertes" ? "coxen-hole" : "fuertes";
         localStorage.setItem(
           SUCURSAL_KEY,
-          obtenerSucursal() === "fuertes" ? "coxen-hole" : "fuertes",
+          nuevaSucursal,
         );
+        const url = new URL(window.location.href);
+        url.searchParams.set("sucursal", nuevaSucursal);
+        window.history.replaceState(window.history.state, "", url);
         actualizarSucursal();
       }
       window.addEventListener("storage", (event) => {

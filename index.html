@@ -689,9 +689,11 @@
       function abrirApp(url) {
         if (!url) return false;
 
-        urlActual = url;
+        const appUrl = new URL(url, window.location.href);
+        appUrl.searchParams.set("sucursal", obtenerSucursal());
+        urlActual = appUrl.href;
         appAbierta = true;
-        frame.src = url;
+        frame.src = urlActual;
         frame.style.display = "block";
         btnBack.style.display = "block";
         menuView.style.display = "none";
@@ -699,8 +701,8 @@
 
         // Registra la apertura para que el botón Atrás del navegador
         // vuelva al menú en lugar de dejar la página en un estado desplazado.
-        if (!history.state || history.state.portalApp !== url) {
-          history.pushState({ portalApp: url }, "", "#" + encodeURIComponent(url));
+        if (!history.state || history.state.portalApp !== urlActual) {
+          history.pushState({ portalApp: urlActual }, "", "#" + encodeURIComponent(urlActual));
         }
         return false;
       }
