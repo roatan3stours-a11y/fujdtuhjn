@@ -42,6 +42,20 @@
         letter-spacing: 0.5px;
         text-transform: uppercase;
       }
+      .btn-sucursal {
+        width: 100%;
+        padding: 9px 10px;
+        border: 1px solid #ced4da;
+        border-radius: 6px;
+        background: #fff;
+        color: #2c2c2c;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+      .btn-sucursal:hover {
+        background: #ebebeb;
+      }
 
       .sidebar-body {
         padding: 16px 18px;
@@ -606,6 +620,8 @@
     <div class="sidebar">
       <div class="sidebar-header">Datos de la Cotizacion</div>
       <div class="sidebar-body">
+        <span class="section-badge">Sucursal</span>
+        <button id="branch-toggle" class="btn-sucursal" type="button" onclick="cambiarSucursal()"></button>
         <span class="section-badge">Informacion del Documento</span>
 
         <div class="form-group">
@@ -758,7 +774,7 @@
               alt="Logo empresa"
             />
             <div class="doc-address">
-              <strong>Comercial Insular de los Fuertes</strong>
+              <strong id="out-company-name">Comercial Insular de los Fuertes</strong>
               <strong>RTN: 01019012483500</strong>
             </div>
             <div style="font-size:11.5px; margin-top:4px; line-height:1.6;">
@@ -893,6 +909,44 @@
     <script>
       // ===== LOCAL STORAGE =====
       const LS_KEY = 'cotizacion_data';
+      const SUCURSAL_KEY = "comercial_insular_sucursal";
+      const SUCURSALES = {
+        fuertes: {
+          nombre: "Comercial Insular de los Fuertes",
+          etiqueta: "De los Fuertes",
+          alternativa: "Coxen Hole",
+        },
+        "coxen-hole": {
+          nombre: "Comercial Insular de Coxen Hole",
+          etiqueta: "Coxen Hole",
+          alternativa: "De los Fuertes",
+        },
+      };
+      function obtenerSucursal() {
+        return localStorage.getItem(SUCURSAL_KEY) === "coxen-hole"
+          ? "coxen-hole"
+          : "fuertes";
+      }
+      function actualizarSucursal() {
+        const sucursal = SUCURSALES[obtenerSucursal()];
+        document.getElementById("out-company-name").textContent = sucursal.nombre;
+        const branchToggle = document.getElementById("branch-toggle");
+        branchToggle.textContent = `Sucursal: ${sucursal.etiqueta} / Cambiar a ${sucursal.alternativa}`;
+        branchToggle.setAttribute("aria-label", `Sucursal actual: ${sucursal.etiqueta}. Cambiar a ${sucursal.alternativa}`);
+      }
+      function cambiarSucursal() {
+        localStorage.setItem(
+          SUCURSAL_KEY,
+          obtenerSucursal() === "fuertes" ? "coxen-hole" : "fuertes",
+        );
+        actualizarSucursal();
+      }
+      window.addEventListener("storage", (event) => {
+        if (event.key === SUCURSAL_KEY || event.key === null) {
+          actualizarSucursal();
+        }
+      });
+      actualizarSucursal();
 
       const allFields = [
         'in-cotNum','in-diasVigencia','in-validez',

@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Sistema Comercial Insular de los Fuertes</title>
+    <title>Sistema Comercial Insular</title>
     <style>
       @import url("https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700;800&display=swap");
 
@@ -144,6 +144,26 @@
         font-size: 11px;
         margin-top: 3px;
         font-weight: 500;
+      }
+
+      .branch-toggle {
+        max-width: 100%;
+        margin-top: 10px;
+        padding: 8px 11px;
+        border: 1px solid var(--line);
+        border-radius: 7px;
+        background: var(--accent-soft);
+        color: var(--accent);
+        font: inherit;
+        font-size: 11px;
+        font-weight: 700;
+        line-height: 1.4;
+        text-align: left;
+        cursor: pointer;
+      }
+
+      .branch-toggle:hover {
+        border-color: var(--accent);
       }
 
       .menu-toolbar,
@@ -445,8 +465,9 @@
         />
         <div class="brand-copy">
           <div class="welcome-badge">Portal Comercial</div>
-          <h1>Comercial Insular de los Fuertes</h1>
+          <h1 id="portal-company-name">Comercial Insular de los Fuertes</h1>
           <p>Roatán, Islas de la Bahía</p>
+          <button id="branch-toggle" class="branch-toggle" type="button" onclick="cambiarSucursal()"></button>
         </div>
       </header>
 
@@ -576,7 +597,7 @@
       <div id="empty-state" class="empty-state" role="status">No se encontraron herramientas con ese nombre.</div>
 
       <div class="footer-text">
-        Sistema de Documentos Internos &nbsp;&bull;&nbsp; Comercial Insular de los Fuertes
+        Sistema de Documentos Internos &nbsp;&bull;&nbsp; <span id="portal-footer-company">Comercial Insular de los Fuertes</span>
       </div>
     </main>
 
@@ -584,6 +605,22 @@
     <iframe id="app-frame" title="Aplicación"></iframe>
 
     <script>
+      const SUCURSAL_KEY = "comercial_insular_sucursal";
+      const SUCURSALES = {
+        fuertes: {
+          nombre: "Comercial Insular de los Fuertes",
+          etiqueta: "De los Fuertes",
+          alternativa: "Coxen Hole",
+        },
+        "coxen-hole": {
+          nombre: "Comercial Insular de Coxen Hole",
+          etiqueta: "Coxen Hole",
+          alternativa: "De los Fuertes",
+        },
+      };
+      const branchToggle = document.getElementById("branch-toggle");
+      const companyName = document.getElementById("portal-company-name");
+      const footerCompany = document.getElementById("portal-footer-company");
       const menuSearch = document.getElementById("menu-search");
       const menuCards = [...document.querySelectorAll(".menu-card")];
       const emptyState = document.getElementById("empty-state");
@@ -592,6 +629,37 @@
       const menuView = document.getElementById("menu-view");
       let appAbierta = false;
       let urlActual = "";
+
+      function obtenerSucursal() {
+        return localStorage.getItem(SUCURSAL_KEY) === "coxen-hole"
+          ? "coxen-hole"
+          : "fuertes";
+      }
+
+      function actualizarSucursal() {
+        const sucursal = SUCURSALES[obtenerSucursal()];
+        companyName.textContent = sucursal.nombre;
+        footerCompany.textContent = sucursal.nombre;
+        document.title = `Sistema ${sucursal.nombre}`;
+        branchToggle.textContent = `Sucursal: ${sucursal.etiqueta} / Cambiar a ${sucursal.alternativa}`;
+        branchToggle.setAttribute("aria-label", `Sucursal actual: ${sucursal.etiqueta}. Cambiar a ${sucursal.alternativa}`);
+      }
+
+      function cambiarSucursal() {
+        localStorage.setItem(
+          SUCURSAL_KEY,
+          obtenerSucursal() === "fuertes" ? "coxen-hole" : "fuertes",
+        );
+        actualizarSucursal();
+      }
+
+      window.addEventListener("storage", (event) => {
+        if (event.key === SUCURSAL_KEY || event.key === null) {
+          actualizarSucursal();
+        }
+      });
+
+      actualizarSucursal();
 
       menuSearch.addEventListener("input", () => {
         const query = menuSearch.value.trim().toLocaleLowerCase("es");
@@ -607,6 +675,7 @@
       });
 
       function mostrarMenu() {
+        actualizarSucursal();
         appAbierta = false;
         frame.style.display = "none";
         frame.removeAttribute("src");
