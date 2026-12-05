@@ -1500,7 +1500,7 @@
 
     function extraerDatosIdentidad(texto) {
         const lineas = texto.toUpperCase().split(/\r?\n/).map(linea => linea.replace(/\s+/g, ' ').trim()).filter(Boolean);
-        const campoNoNombre = /\b(?:IDENTIDAD|IDENTIFICACI[OÓ]N|N[ÚU]MERO|NUMERO|FECHA|NACIMIENTO|SEXO|ESTADO|CIVIL|NACIONALIDAD|REP[ÚU]BLICA|HONDURAS|DIRECCI[OÓ]N|DOMICILIO|FIRMA|VENCE|EMISI[ÓO]N)\b/;
+        const campoNoNombre = /\b(?:IDENTIDAD|IDENTIFICACI[OÓ]N|N[ÚU]MERO|NUMERO|FECHA|NACIMIENTO|SEXO|ESTADO|CIVIL|NACIONALIDAD|REP[ÚU]BLICA|HONDURAS|DIRECCI[OÓ]N|DOMICILIO|FIRMA|VENCE|EMISI[ÓO]N|REGISTRO|NACIONAL|PERSONAS|DOCUMENTO)\b/;
         const nombresEncontrados = [];
 
         for (let i = 0; i < lineas.length; i++) {
@@ -1515,11 +1515,11 @@
                 continue;
             }
 
-            const etiquetas = [...linea.matchAll(/\b(NOMBRES?|APELLIDOS?)\b/g)];
+            const etiquetas = [...linea.matchAll(/\b(NOMBRES?|APELLIDOS?|FORENAME|SURNAME)\b/g)];
             for (const etiqueta of etiquetas) {
                 let valor = linea.slice(etiqueta.index + etiqueta[0].length)
-                    .replace(/^[\s:#-]+/, '')
-                    .replace(/^(?:NOMBRES?|APELLIDOS?)\b\s*/, '');
+                    .replace(/^[\s/:#-]+/, '')
+                    .replace(/^(?:NOMBRES?|APELLIDOS?|FORENAME|SURNAME)\b\s*/, '');
                 if (!valor) valor = lineas[i + 1] || '';
                 valor = limpiarNombreOCR(valor);
                 if (valor && !campoNoNombre.test(valor)) nombresEncontrados.push(valor);
@@ -1536,7 +1536,7 @@
         }
 
         const lineasConEtiqueta = lineas.filter(linea =>
-            /\b(?:IDENTIDAD|IDENTIFICACI[OÓ]N|N[ÚU]MERO|NUMERO|NO\.?|ID)\b/.test(linea)
+            /\b(?:IDENTIDAD|IDENTIFICACI[OÓ]N|N[ÚU]MERO|NUMERO|NO\.?|ID(?:\s+NUMBER)?)\b/.test(linea)
         );
         const numeroCandidatos = lineasConEtiqueta.flatMap(linea => linea.match(/\d[\d\s.-]{6,}\d/g) || []);
         numeroCandidatos.push(...lineas.flatMap(linea => linea.match(/\d[\d\s.-]{11,}\d/g) || []));

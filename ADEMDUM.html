@@ -4,6 +4,8 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>ADENDUM VENTA DE CELULARES AL CREDITO</title>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
+    <script src="https://unpkg.com/@zxing/library@0.21.3/umd/index.min.js"></script>
     <style>
       :root {
         --primary: #0f172a;
@@ -146,6 +148,13 @@
 
       .field-box input:focus {
         outline: none;
+      }
+
+      .scan-status {
+        margin-top: 6px;
+        color: var(--muted);
+        font-size: 11px;
+        line-height: 1.4;
       }
 
       .print-button {
@@ -308,6 +317,16 @@
               <label>Fecha</label>
               <input id="fechaDoc" type="date" />
             </div>
+            <div class="field-box">
+              <label for="fotoTelefono">Foto de etiqueta del teléfono (IMEI y serie)</label>
+              <input id="fotoTelefono" type="file" accept="image/*" />
+              <p class="scan-status" id="estadoTelefono" aria-live="polite">Carga una foto clara de la etiqueta. Se leerán los códigos y el texto en este dispositivo.</p>
+            </div>
+            <div class="field-box">
+              <label for="fotoIdentidad">Foto de identidad del cliente (nombre e identidad)</label>
+              <input id="fotoIdentidad" type="file" accept="image/*" />
+              <p class="scan-status" id="estadoIdentidad" aria-live="polite">Carga el frente de la identidad. Revisa los datos reconocidos antes de imprimir.</p>
+            </div>
           </div>
           <button class="print-button" type="button" onclick="window.print()">
             Imprimir Adendum
@@ -444,8 +463,220 @@
         updateDocumentDate(dateValue);
       };
 
+      let solicitudTelefono = 0;
+      let solicitudIdentidad = 0;
+
+      const mostrarEstadoEscaneo = (id, mensaje) => {
+        document.getElementById(id).textContent = mensaje;
+      };
+
+      const cargarImagen = (archivo) => new Promise((resolve, reject) => {
+        const url = URL.createObjectURL(archivo);
+        const imagen = new Image();
+        imagen.onload = () => resolve({ imagen, url });
+        imagen.onerror = () => {
+          URL.revokeObjectURL(url);
+          reject(new Error('No se pudo abrir la imagen seleccionada.'));
+        };
+        imagen.src = url;
+      });
+
+      const leerCodigosBarra = async (imagen) => {
+        if (window.BarcodeDetector) {
+          try {
+            const detector = new window.BarcodeDetector();
+            const resultados = await detector.detect(imagen);
+            if (resultados.length) {
+              return { codigos: resultados.map(resultado => resultado.rawValue), aviso: '' };
+            }
+          } catch (error) {
+            console.error('Error con BarcodeDetector:', error);
+          }
+        }
+
+        if (typeof ZXing !== 'undefined') {
+          const lector = new ZXing.BrowserMultiFormatReader();
+          try {
+            const resultado = await lector.decodeFromImageElement(imagen);
+            return { codigos: [resultado.getText()], aviso: '' };
+          } catch (error) {
+            if (error.name !== 'NotFoundException') {
+              console.error('Error al leer el código de barras:', error);
+              return { codigos: [], aviso: 'No se pudo leer el código de barras; se revisó el texto de la foto.' };
+            }
+          } finally {
+            lector.reset();
+          }
+        } else {
+          return { codigos: [], aviso: 'No está disponible el lector de códigos de barras; se revisó el texto de la foto.' };
+        }
+
+        return { codigos: [], aviso: '' };
+      };
+
+      const esIMEIValido = (imei) => {
+        if (!/^\d{15}$/.test(imei)) return false;
+        let suma = 0;
+        for (let indice = 0; indice < imei.length - 1; indice++) {
+          let digito = Number(imei[indice]);
+          if (indice % 2 === 1) {
+            digito *= 2;
+            if (digito > 9) digito -= 9;
+          }
+          suma += digito;
+        }
+        return (10 - (suma % 10)) % 10 === Number(imei[14]);
+      };
+
+      const extraerIMEI = (textos) => {
+        const candidatos = textos.flatMap(texto => texto.match(/\b(?:\d[\s-]*){14}\d\b/g) || [])
+          .map(candidato => candidato.replace(/\D/g, ''));
+        return candidatos.find(esIMEIValido) || '';
+      };
+
+      const extraerSerie = (texto) => {
+        const coincidencia = texto.match(/(?:S\s*\/?\s*N|S\.?N\.?|SERIAL(?:\s*(?:NO\.?|NUMBER))?)\s*[:#-]?\s*([A-Z0-9][A-Z0-9-]{3,24})/i);
+        return coincidencia ? coincidencia[1].replace(/-/g, '').toUpperCase() : '';
+      };
+
+      const extraerDatosTelefono = (textoOCR, codigos) => {
+        const textos = [textoOCR, ...codigos];
+        const imei = extraerIMEI(textos);
+        let serie = extraerSerie(textos.join('\n'));
+
+        if (!serie) {
+          serie = codigos
+            .map(codigo => codigo.trim())
+            .find(codigo => /^[A-Z0-9]{6,20}$/i.test(codigo) && /[A-Z]/i.test(codigo) && !extraerIMEI([codigo])) || '';
+        }
+        return { imei, serie };
+      };
+
+      const procesarFotoTelefono = async (event) => {
+        const archivo = event.target.files[0];
+        event.target.value = '';
+        if (!archivo) return;
+
+        const solicitud = ++solicitudTelefono;
+        const estadoId = 'estadoTelefono';
+        mostrarEstadoEscaneo(estadoId, 'Leyendo códigos de barras y texto de la etiqueta…');
+        let urlImagen = '';
+        try {
+          if (typeof Tesseract === 'undefined') throw new Error('No se pudo cargar el motor OCR.');
+          const cargada = await cargarImagen(archivo);
+          urlImagen = cargada.url;
+          const [lecturaCodigo, lecturaTexto] = await Promise.all([
+            leerCodigosBarra(cargada.imagen),
+            Tesseract.recognize(cargada.imagen, 'eng')
+          ]);
+          if (solicitud !== solicitudTelefono) return;
+          const datos = extraerDatosTelefono(lecturaTexto.data.text, lecturaCodigo.codigos);
+          if (datos.imei) fields.imei.value = datos.imei;
+          if (datos.serie) fields.serie.value = datos.serie;
+          fields.imei.dispatchEvent(new Event('input'));
+          fields.serie.dispatchEvent(new Event('input'));
+
+          const encontrados = [datos.imei && 'IMEI', datos.serie && 'serie'].filter(Boolean);
+          mostrarEstadoEscaneo(estadoId, encontrados.length
+            ? `Detectado: ${encontrados.join(' y ')}. Verifica los datos antes de imprimir.${lecturaCodigo.aviso ? ` ${lecturaCodigo.aviso}` : ''}`
+            : `No se detectaron IMEI ni serie. Escribe los datos manualmente o prueba con una foto más clara.${lecturaCodigo.aviso ? ` ${lecturaCodigo.aviso}` : ''}`);
+        } catch (error) {
+          console.error('Error al leer la etiqueta del teléfono:', error);
+          mostrarEstadoEscaneo(estadoId, 'No se pudo procesar la foto. Verifica la conexión e inténtalo de nuevo.');
+        } finally {
+          if (urlImagen) URL.revokeObjectURL(urlImagen);
+        }
+      };
+
+      const limpiarNombreOCR = (valor) => valor
+        .replace(/[^A-ZÁÉÍÓÚÜÑ' -]/g, ' ')
+        .replace(/\s+/g, ' ')
+        .trim()
+        .replace(/^(?:NOMBRES?|APELLIDOS?|FORENAME|SURNAME)\s+/g, '');
+
+      const extraerDatosCliente = (texto) => {
+        const lineas = texto.toUpperCase().split(/\r?\n/).map(linea => linea.trim()).filter(Boolean);
+        const nombres = [];
+        for (let indice = 0; indice < lineas.length; indice++) {
+          const linea = lineas[indice];
+          const completo = linea.match(/\bNOMBRE\s+COMPLETO\b\s*[:#-]?\s*(.*)/);
+          if (completo) {
+            const nombre = limpiarNombreOCR(completo[1] || lineas[indice + 1] || '');
+            if (nombre) {
+              nombres.push(nombre);
+              break;
+            }
+            continue;
+          }
+
+          for (const etiqueta of linea.matchAll(/\b(NOMBRES?|APELLIDOS?|FORENAME|SURNAME)\b/g)) {
+            let valor = linea.slice(etiqueta.index + etiqueta[0].length)
+              .replace(/^[\s/:#-]+/, '')
+              .replace(/^(?:NOMBRES?|APELLIDOS?|FORENAME|SURNAME)\b\s*/, '');
+            if (!valor) valor = lineas[indice + 1] || '';
+            valor = limpiarNombreOCR(valor);
+            if (valor && !/\b(?:IDENTIDAD|NACIMIENTO|SEXO|HONDURAS|REP[ÚU]BLICA|REGISTRO|NACIONAL|PERSONAS|DOCUMENTO)\b/.test(valor)) nombres.push(valor);
+          }
+        }
+
+        const nombre = [...new Set(nombres)].join(' ') || limpiarNombreOCR(lineas.find(linea =>
+          /^[A-ZÁÉÍÓÚÜÑ' -]{6,}$/.test(linea) &&
+          linea.split(/\s+/).length >= 2 &&
+          !/\b(?:IDENTIDAD|IDENTIFICACI[ÓO]N|N[ÚU]MERO|FECHA|NACIMIENTO|SEXO|HONDURAS|REP[ÚU]BLICA|REGISTRO|NACIONAL|PERSONAS|DOCUMENTO)\b/.test(linea)
+        ) || '');
+        const lineasIdentidad = lineas.filter(linea =>
+          /\b(?:IDENTIDAD|IDENTIFICACI[ÓO]N|DNI|ID\s+NUMBER)\b/.test(linea)
+        );
+        const buscarIdentidad = lineasABuscar => lineasABuscar
+          .flatMap((linea, indice) => [linea, lineasABuscar[indice + 1] || ''])
+          .flatMap(linea => linea.match(/\d(?:[\s-]*\d){12}/g) || [])
+          .map(valor => valor.replace(/\D/g, ''))
+          .find(valor => valor.length === 13) || '';
+        const identidad = buscarIdentidad(lineasIdentidad) || buscarIdentidad(lineas);
+        const identidadFormateada = identidad ? `${identidad.slice(0, 4)}-${identidad.slice(4, 8)}-${identidad.slice(8)}` : '';
+        return { nombre: nombre.replace(/\s+/g, ' ').trim(), identidad: identidadFormateada };
+      };
+
+      const procesarFotoIdentidad = async (event) => {
+        const archivo = event.target.files[0];
+        event.target.value = '';
+        if (!archivo) return;
+
+        const solicitud = ++solicitudIdentidad;
+        const estadoId = 'estadoIdentidad';
+        mostrarEstadoEscaneo(estadoId, 'Reconociendo nombre e identidad…');
+        let urlImagen = '';
+        try {
+          if (typeof Tesseract === 'undefined') throw new Error('No se pudo cargar el motor OCR.');
+          const cargada = await cargarImagen(archivo);
+          urlImagen = cargada.url;
+          const resultado = await Tesseract.recognize(cargada.imagen, 'spa');
+          if (solicitud !== solicitudIdentidad) return;
+          const datos = extraerDatosCliente(resultado.data.text);
+          if (datos.nombre) fields.clienteNombre.value = datos.nombre;
+          if (datos.identidad) fields.clienteDni.value = datos.identidad;
+          fields.clienteNombre.dispatchEvent(new Event('input'));
+          fields.clienteDni.dispatchEvent(new Event('input'));
+
+          mostrarEstadoEscaneo(estadoId, datos.nombre || datos.identidad
+            ? 'Datos detectados. Revisa el nombre y la identidad antes de imprimir.'
+            : 'No se detectaron los datos. Prueba con una foto más clara o complétalos manualmente.');
+        } catch (error) {
+          console.error('Error al leer la identidad del cliente:', error);
+          mostrarEstadoEscaneo(estadoId, 'No se pudo procesar la foto. Verifica la conexión e inténtalo de nuevo.');
+        } finally {
+          if (urlImagen) URL.revokeObjectURL(urlImagen);
+        }
+      };
+
+      document.getElementById('fotoTelefono').addEventListener('change', procesarFotoTelefono);
+      document.getElementById('fotoIdentidad').addEventListener('change', procesarFotoIdentidad);
+
       Object.entries(fields).forEach(([key, input]) => {
         input.addEventListener('input', () => {
+          if (key === 'imei' || key === 'serie') solicitudTelefono++;
+          if (key === 'clienteNombre' || key === 'clienteDni') solicitudIdentidad++;
+
           if (key === 'fechaDoc') {
             updateDocumentDate(input.value);
             return;
