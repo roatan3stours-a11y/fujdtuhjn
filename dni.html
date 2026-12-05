@@ -11,6 +11,7 @@
     <script src="https://cdnjs.cloudflare.com/ajax/libs/cropperjs/1.5.13/cropper.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
     <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5.1.1/dist/tesseract.min.js"></script>
 
     <style>
         :root {
@@ -236,6 +237,22 @@
         .upload-zone span   { font-size: 0.95rem; color: var(--text-muted); font-weight: 500; }
 
         input[type="file"] { display: none; }
+
+        .ocr-fields { display: grid; gap: 12px; }
+        .ocr-field { display: grid; gap: 6px; }
+        .ocr-field label { color: var(--text-muted); font-size: 0.8rem; font-weight: 600; }
+        .ocr-field input {
+            width: 100%;
+            border: 1px solid #D0D5E2;
+            border-radius: 10px;
+            padding: 12px;
+            color: var(--text-dark);
+            font-size: 0.95rem;
+        }
+        .ocr-field input:focus { outline: 2px solid var(--primary); border-color: transparent; }
+        .ocr-status { color: var(--text-muted); font-size: 0.8rem; margin-bottom: 12px; }
+        .ocr-actions { display: flex; gap: 10px; margin-top: 15px; }
+        .ocr-actions .btn-main:disabled { cursor: not-allowed; opacity: 0.5; }
 
         .preview-container {
             width: 100%;
@@ -631,6 +648,31 @@
                 </div>
             </div>
 
+            <div class="card">
+                <div class="card-header">
+                    <h2><i class='bx bx-text'></i> Datos de identidad</h2>
+                </div>
+                <p class="ocr-status" id="ocr-status" aria-live="polite">Sube el frente del DNI para reconocer los datos. El análisis se realiza en este dispositivo.</p>
+                <div class="ocr-fields">
+                    <div class="ocr-field">
+                        <label for="identidad-nombre">Nombre completo</label>
+                        <input id="identidad-nombre" type="text" autocomplete="off">
+                    </div>
+                    <div class="ocr-field">
+                        <label for="identidad-numero">Número de identidad</label>
+                        <input id="identidad-numero" type="text" inputmode="numeric" autocomplete="off">
+                    </div>
+                </div>
+                <div class="ocr-actions">
+                    <button class="btn-main btn-pdf" id="btn-copiar-identidad" onclick="copiarDatosIdentidad()" disabled>
+                        <i class='bx bx-copy'></i> Copiar
+                    </button>
+                    <button class="btn-main btn-img" id="btn-exportar-identidad" onclick="exportarDatosIdentidadHTML()" disabled>
+                        <i class='bx bx-export'></i> Exportar HTML
+                    </button>
+                </div>
+            </div>
+
             <!-- REVERSO -->
             <div class="card">
                 <div class="card-header">
@@ -893,6 +935,7 @@
     // Imágenes en memoria para el trabajo activo
     const memImages = { frente: null, reverso: null };
     const memIP     = { hoja1: null, hoja2: null };
+    let ocrRequestId = 0;
 
     // PDF.js worker
     if (typeof pdfjsLib !== 'undefined') {
@@ -905,9 +948,12 @@
     window.onload = async () => {
         await abrirDB();
         await cargarTrabajo('DNI');
+        if (memImages.frente) reconocerDatosDNI(memImages.frente);
         await actualizarBadges();
     };
 
+    document.getElementById('identidad-nombre').addEventListener('input', actualizarAccionesIdentidad);
+    document.getElementById('identidad-numero').addEventListener('input', actualizarAccionesIdentidad);
     document.getElementById('input-frente').addEventListener('change',  e => procesarArchivo(e, 'frente'));
     document.getElementById('input-reverso').addEventListener('change', e => procesarArchivo(e, 'reverso'));
     document.getElementById('input-lic-frente').addEventListener('change',  e => procesarArchivo(e, 'lic-frente'));
@@ -987,6 +1033,7 @@
                 await idbGuardar(`${trabajo}_${cara}`, imagenComprimida);
                 await actualizarBadges();
                 event.target.value = '';
+                if (trabajo === 'DNI' && cara === 'frente') reconocerDatosDNI(imagenComprimida);
                 abrirRecortador(cara);
             });
         };
@@ -1044,6 +1091,7 @@
         await idbBorrar(`${trabajo}_${cara}`);
         memImages[esLic ? cara.replace('lic-','') : cara] = null;
         limpiarVista(cara);
+        if (trabajo === 'DNI' && cara === 'frente') limpiarDatosIdentidad();
         await actualizarBadges();
     }
 
@@ -1060,6 +1108,7 @@
             limpiarVista(cara);
         }
 
+        if (trabajoActual === 'DNI') limpiarDatosIdentidad();
         await actualizarBadges();
         mostrarToast(`Se borraron todas las imágenes de ${trabajoActual}`);
     }
@@ -1416,6 +1465,169 @@
         t.classList.add('show');
         clearTimeout(toastTimer);
         toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+    }
+
+    // ══════════════════════════════════════════════
+    //  Reconocimiento de datos del DNI
+    // ══════════════════════════════════════════════
+    async function reconocerDatosDNI(imagen) {
+        const requestId = ++ocrRequestId;
+        const status = document.getElementById('ocr-status');
+        status.textContent = 'Reconociendo datos del documento…';
+
+        try {
+            if (typeof Tesseract === 'undefined') {
+                throw new Error('No se pudo cargar el motor de reconocimiento de texto.');
+            }
+
+            const { data } = await Tesseract.recognize(imagen, 'spa');
+            if (requestId !== ocrRequestId) return;
+
+            const datos = extraerDatosIdentidad(data.text);
+            document.getElementById('identidad-nombre').value = datos.nombre;
+            document.getElementById('identidad-numero').value = datos.numero;
+            actualizarAccionesIdentidad();
+            status.textContent = datos.nombre || datos.numero
+                ? 'Revisa los datos reconocidos y corrige cualquier error antes de copiarlos o exportarlos.'
+                : 'No se detectaron los datos. Puedes escribirlos manualmente en los campos.';
+        } catch (error) {
+            if (requestId !== ocrRequestId) return;
+            status.textContent = 'No se pudo reconocer el documento. Verifica tu conexión e inténtalo de nuevo.';
+            console.error('Error al reconocer el DNI:', error);
+            mostrarToast('No se pudo reconocer el DNI', true);
+        }
+    }
+
+    function extraerDatosIdentidad(texto) {
+        const lineas = texto.toUpperCase().split(/\r?\n/).map(linea => linea.replace(/\s+/g, ' ').trim()).filter(Boolean);
+        const campoNoNombre = /\b(?:IDENTIDAD|IDENTIFICACI[OÓ]N|N[ÚU]MERO|NUMERO|FECHA|NACIMIENTO|SEXO|ESTADO|CIVIL|NACIONALIDAD|REP[ÚU]BLICA|HONDURAS|DIRECCI[OÓ]N|DOMICILIO|FIRMA|VENCE|EMISI[ÓO]N)\b/;
+        const nombresEncontrados = [];
+
+        for (let i = 0; i < lineas.length; i++) {
+            const linea = lineas[i];
+            const nombreCompleto = linea.match(/\bNOMBRE\s+COMPLETO\b\s*[:#-]?\s*(.*)/);
+            if (nombreCompleto) {
+                const nombre = limpiarNombreOCR(nombreCompleto[1] || lineas[i + 1] || '');
+                if (nombre) {
+                    nombresEncontrados.push(nombre);
+                    break;
+                }
+                continue;
+            }
+
+            const etiquetas = [...linea.matchAll(/\b(NOMBRES?|APELLIDOS?)\b/g)];
+            for (const etiqueta of etiquetas) {
+                let valor = linea.slice(etiqueta.index + etiqueta[0].length)
+                    .replace(/^[\s:#-]+/, '')
+                    .replace(/^(?:NOMBRES?|APELLIDOS?)\b\s*/, '');
+                if (!valor) valor = lineas[i + 1] || '';
+                valor = limpiarNombreOCR(valor);
+                if (valor && !campoNoNombre.test(valor)) nombresEncontrados.push(valor);
+            }
+        }
+
+        let nombre = [...new Set(nombresEncontrados)].join(' ');
+        if (!nombre) {
+            nombre = limpiarNombreOCR(lineas.find(linea =>
+                /^[A-ZÁÉÍÓÚÜÑ' -]{6,}$/.test(linea) &&
+                linea.trim().split(/\s+/).length >= 2 &&
+                !campoNoNombre.test(linea)
+            ) || '');
+        }
+
+        const lineasConEtiqueta = lineas.filter(linea =>
+            /\b(?:IDENTIDAD|IDENTIFICACI[OÓ]N|N[ÚU]MERO|NUMERO|NO\.?|ID)\b/.test(linea)
+        );
+        const numeroCandidatos = lineasConEtiqueta.flatMap(linea => linea.match(/\d[\d\s.-]{6,}\d/g) || []);
+        numeroCandidatos.push(...lineas.flatMap(linea => linea.match(/\d[\d\s.-]{11,}\d/g) || []));
+        const numeros = numeroCandidatos
+            .map(candidato => candidato.replace(/\D/g, ''))
+            .filter(candidato => candidato.length >= 8 && candidato.length <= 16);
+        const numero = numeros.find(candidato => candidato.length === 13) || numeros[0] || '';
+
+        return { nombre: nombre.replace(/\s+/g, ' ').trim(), numero };
+    }
+
+    function limpiarNombreOCR(valor) {
+        return valor
+            .replace(/[^A-ZÁÉÍÓÚÜÑ' -]/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .replace(/^(?:NOMBRES?|APELLIDOS?)\s+/g, '');
+    }
+
+    function actualizarAccionesIdentidad() {
+        const hayDatos = document.getElementById('identidad-nombre').value.trim() ||
+            document.getElementById('identidad-numero').value.trim();
+        document.getElementById('btn-copiar-identidad').disabled = !hayDatos;
+        document.getElementById('btn-exportar-identidad').disabled = !hayDatos;
+    }
+
+    function limpiarDatosIdentidad() {
+        ocrRequestId++;
+        document.getElementById('identidad-nombre').value = '';
+        document.getElementById('identidad-numero').value = '';
+        document.getElementById('ocr-status').textContent =
+            'Sube el frente del DNI para reconocer los datos. El análisis se realiza en este dispositivo.';
+        actualizarAccionesIdentidad();
+    }
+
+    function obtenerTextoIdentidad() {
+        const nombre = document.getElementById('identidad-nombre').value.trim();
+        const numero = document.getElementById('identidad-numero').value.trim();
+        return `Nombre completo: ${nombre}\nNúmero de identidad: ${numero}`;
+    }
+
+    async function copiarDatosIdentidad() {
+        try {
+            const texto = obtenerTextoIdentidad();
+            if (navigator.clipboard?.writeText) {
+                await navigator.clipboard.writeText(texto);
+            } else {
+                const campoTemporal = document.createElement('textarea');
+                campoTemporal.value = texto;
+                campoTemporal.setAttribute('readonly', '');
+                campoTemporal.style.position = 'fixed';
+                campoTemporal.style.left = '-9999px';
+                document.body.appendChild(campoTemporal);
+                campoTemporal.select();
+                const copiado = document.execCommand('copy');
+                campoTemporal.remove();
+                if (!copiado) throw new Error('El navegador no permitió copiar al portapapeles.');
+            }
+            mostrarToast('Datos copiados al portapapeles');
+        } catch (error) {
+            console.error('Error al copiar los datos de identidad:', error);
+            mostrarToast('No se pudieron copiar los datos', true);
+        }
+    }
+
+    function exportarDatosIdentidadHTML() {
+        const nombre = document.getElementById('identidad-nombre').value.trim();
+        const numero = document.getElementById('identidad-numero').value.trim();
+        const escaparHTML = valor => valor.replace(/[&<>"']/g, caracter => ({
+            '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+        })[caracter]);
+        const html = `<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Datos de identidad</title>
+</head>
+<body>
+  <h1>Datos de identidad</h1>
+  <p><strong>Nombre completo:</strong> ${escaparHTML(nombre)}</p>
+  <p><strong>Número de identidad:</strong> ${escaparHTML(numero)}</p>
+</body>
+</html>`;
+        const archivo = new Blob([html], { type: 'text/html;charset=utf-8' });
+        const url = URL.createObjectURL(archivo);
+        const enlace = document.createElement('a');
+        enlace.href = url;
+        enlace.download = 'datos-identidad.html';
+        enlace.click();
+        setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
 
     // ══════════════════════════════════════════════
