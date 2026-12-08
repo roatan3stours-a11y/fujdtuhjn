@@ -184,12 +184,12 @@
       .summary {
         display: grid;
         grid-template-columns: repeat(3, minmax(0, 1fr));
-        gap: 14px;
+        gap: 12px;
         margin-bottom: 20px;
       }
 
       .summary-card {
-        padding: 18px 20px;
+        padding: 16px 18px;
         border: 1px solid var(--line);
         border-radius: 12px;
         background: var(--paper);
@@ -216,6 +216,18 @@
 
       .summary-card.done strong {
         color: var(--accent);
+      }
+
+      .summary-card.delivery strong {
+        color: #3876a5;
+      }
+
+      .summary-card.request strong {
+        color: #7657a5;
+      }
+
+      .summary-card.other strong {
+        color: #53636b;
       }
 
       .panel {
@@ -287,15 +299,56 @@
         overflow-x: auto;
       }
 
+      .category-group + .category-group {
+        border-top: 1px solid var(--line);
+      }
+
+      .category-heading {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 20px;
+        background: #f8faf9;
+      }
+
+      .category-heading h3 {
+        margin: 0;
+        font-size: 14px;
+      }
+
+      .category-count {
+        color: var(--muted);
+        font-size: 11px;
+        font-weight: 600;
+        text-align: right;
+      }
+
       table {
         width: 100%;
         border-collapse: collapse;
         text-align: left;
       }
 
+      .category-table {
+        table-layout: fixed;
+      }
+
+      .delivery-table {
+        min-width: 860px;
+      }
+
+      .credit-table {
+        min-width: 600px;
+      }
+
+      .quote-table {
+        min-width: 490px;
+      }
+
       th,
       td {
-        padding: 13px 15px;
+        padding: 12px 13px;
         border-bottom: 1px solid #edf0ef;
         vertical-align: middle;
       }
@@ -312,18 +365,18 @@
 
       td {
         font-size: 12px;
+        overflow-wrap: anywhere;
       }
 
-      tbody tr:last-child td {
+      .category-table tbody tr:last-child td {
         border-bottom: 0;
       }
 
-      tbody tr:hover {
+      .category-table tbody tr:hover {
         background: #fbfdfc;
       }
 
       .customer-name {
-        min-width: 130px;
         font-weight: 700;
       }
 
@@ -335,7 +388,6 @@
         font-weight: 400;
       }
 
-      .type-badge,
       .status-badge {
         display: inline-flex;
         align-items: center;
@@ -344,11 +396,6 @@
         font-size: 10px;
         font-weight: 700;
         white-space: nowrap;
-      }
-
-      .type-badge {
-        background: #eef2f1;
-        color: #485960;
       }
 
       .status-badge.pending {
@@ -390,7 +437,7 @@
 
       .record-actions {
         gap: 6px;
-        white-space: nowrap;
+        flex-wrap: wrap;
       }
 
       .icon-button {
@@ -633,8 +680,13 @@
           flex: 1 1 180px;
         }
 
-        table {
-          min-width: 850px;
+        .category-heading {
+          padding: 13px 15px;
+        }
+
+        th,
+        td {
+          padding: 11px 10px;
         }
       }
 
@@ -653,12 +705,16 @@
           width: 100%;
         }
 
+        .summary {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
         .summary-card {
           padding: 12px 10px;
         }
 
         .summary-card span {
-          font-size: 10px;
+          font-size: 11px;
         }
 
         .summary-card strong {
@@ -846,6 +902,18 @@
           <span>Realizados</span>
           <strong id="done-count">0</strong>
         </article>
+        <article class="summary-card delivery">
+          <span>Entregas</span>
+          <strong id="delivery-count">0</strong>
+        </article>
+        <article class="summary-card request">
+          <span>Solicitudes (cotizaciones)</span>
+          <strong id="request-count">0</strong>
+        </article>
+        <article class="summary-card other">
+          <span>Otros (créditos)</span>
+          <strong id="other-count">0</strong>
+        </article>
       </section>
 
       <section class="panel" aria-labelledby="records-heading">
@@ -864,25 +932,7 @@
           </div>
         </div>
         <div class="notice" id="error-notice" role="alert"></div>
-        <div class="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th>Tipo</th>
-                <th>Cliente</th>
-                <th>ID</th>
-                <th>N.º preventa</th>
-                <th>Dirección de entrega</th>
-                <th>Cel. recibe</th>
-                <th>Solicitud</th>
-                <th>ID / archivos</th>
-                <th>Estado</th>
-                <th>Acciones</th>
-              </tr>
-            </thead>
-            <tbody id="record-rows"></tbody>
-          </table>
-        </div>
+        <div class="category-list" id="record-groups"></div>
         <div class="empty-state" id="empty-state" hidden>
           <div class="empty-icon">✓</div>
           <h3 id="empty-title">No hay registros para este día</h3>
@@ -960,14 +1010,9 @@
       const DB_NAME = "comercial-insular-seguimiento";
       const DB_VERSION = 1;
       const STORE_NAME = "registros";
-      const TYPE_LABELS = {
-        credito: "Crédito",
-        entrega: "Entrega",
-        cotizacion: "Cotización",
-      };
       const dialog = document.getElementById("record-dialog");
       const form = document.getElementById("record-form");
-      const rows = document.getElementById("record-rows");
+      const recordGroups = document.getElementById("record-groups");
       const errorNotice = document.getElementById("error-notice");
       const formError = document.getElementById("form-error");
       const filterDate = document.getElementById("filter-date");
@@ -1071,6 +1116,9 @@
         document.getElementById("total-count").textContent = String(dayRecords.length);
         document.getElementById("pending-count").textContent = String(openRecords.length);
         document.getElementById("done-count").textContent = String(completedToday.length);
+        document.getElementById("delivery-count").textContent = String(dayRecords.filter((record) => record.type === "entrega").length);
+        document.getElementById("request-count").textContent = String(dayRecords.filter((record) => record.type === "cotizacion").length);
+        document.getElementById("other-count").textContent = String(dayRecords.filter((record) => record.type === "credito").length);
         document.getElementById("day-label").textContent = new Date(`${chosenDate}T12:00:00`).toLocaleDateString("es-HN", {
           weekday: "long",
           day: "numeric",
@@ -1080,112 +1128,153 @@
 
         const visibleRecords = dayRecords
           .filter((record) => category === "all" || record.type === category)
-          .filter((record) => !query || [record.name, record.customerId, record.presale, record.receiverAddress, record.receiverPhone].some((value) => escapeText(value).toLocaleLowerCase("es").includes(query)))
+          .filter((record) => !query || [record.name, record.customerId, record.presale, record.receiverAddress, record.receiverPhone, record.requestUrl].some((value) => escapeText(value).toLocaleLowerCase("es").includes(query)))
           .sort((a, b) => Number(a.completed) - Number(b.completed) || b.updatedAt - a.updatedAt);
 
-        rows.replaceChildren();
-        visibleRecords.forEach((record) => {
-          const row = document.createElement("tr");
-          const typeBadge = document.createElement("span");
-          typeBadge.className = "type-badge";
-          typeBadge.textContent = TYPE_LABELS[record.type] || "Registro";
-          row.append(makeCell(typeBadge));
+        const categories = [
+          { type: "entrega", label: "Entregas", tableClass: "delivery-table", columns: ["Cliente", "ID cliente", "N.º preventa", "Dirección de entrega", "Cel. recibe", "Solicitud", "Estado", "Acciones"] },
+          { type: "cotizacion", label: "Solicitudes / cotizaciones", tableClass: "quote-table", columns: ["Cliente", "ID cliente", "N.º preventa", "Estado", "Acciones"] },
+          { type: "credito", label: "Otros / créditos", tableClass: "credit-table", columns: ["Cliente", "ID cliente", "N.º preventa", "ID / archivos", "Estado", "Acciones"] },
+        ];
 
-          const nameCell = document.createElement("td");
-          nameCell.className = "customer-name";
-          nameCell.textContent = record.name;
-          if (record.date < chosenDate) {
-            const dateNote = document.createElement("span");
-            dateNote.className = "record-meta";
-            dateNote.textContent = `Pendiente desde ${new Date(`${record.date}T12:00:00`).toLocaleDateString("es-HN")}`;
-            nameCell.append(dateNote);
-          }
-          row.append(nameCell);
-          row.append(makeCell(record.customerId));
-          row.append(makeCell(record.presale));
-          row.append(makeCell(record.receiverAddress || "—"));
-          row.append(makeCell(record.receiverPhone || "—"));
+        recordGroups.replaceChildren();
+        categories.forEach((categoryGroup) => {
+          const categoryRecords = visibleRecords.filter((record) => record.type === categoryGroup.type);
+          if (!categoryRecords.length) return;
 
-          const requestCell = document.createElement("td");
-          if (record.requestUrl) {
-            const requestLink = document.createElement("a");
-            requestLink.className = "request-link";
-            requestLink.href = record.requestUrl;
-            requestLink.target = "_blank";
-            requestLink.rel = "noopener noreferrer";
-            requestLink.textContent = "Abrir solicitud ↗";
-            requestCell.append(requestLink);
-          } else {
-            requestCell.textContent = "—";
-          }
-          row.append(requestCell);
+          const group = document.createElement("section");
+          group.className = "category-group";
+          const groupHeading = document.createElement("div");
+          groupHeading.className = "category-heading";
+          const heading = document.createElement("h3");
+          heading.textContent = categoryGroup.label;
+          const count = document.createElement("span");
+          count.className = "category-count";
+          const pendingCount = categoryRecords.filter((record) => !record.completed).length;
+          const doneCount = categoryRecords.length - pendingCount;
+          count.textContent = `${categoryRecords.length} registros · ${pendingCount} pendientes · ${doneCount} realizados`;
+          groupHeading.append(heading, count);
 
-          const files = document.createElement("div");
-          files.className = "file-list";
-          (record.attachments || []).forEach((attachment) => {
-            const fileLink = document.createElement("a");
-            const url = URL.createObjectURL(attachment.blob);
-            objectUrls.push(url);
-            fileLink.className = "file-link";
-            fileLink.href = url;
-            fileLink.download = attachment.name;
-            fileLink.title = attachment.name;
-            fileLink.textContent = attachment.name;
-            files.append(fileLink);
+          const tableWrap = document.createElement("div");
+          tableWrap.className = "table-wrap";
+          const table = document.createElement("table");
+          table.className = `category-table ${categoryGroup.tableClass}`;
+          const tableHead = document.createElement("thead");
+          const headerRow = document.createElement("tr");
+          categoryGroup.columns.forEach((column) => {
+            const header = document.createElement("th");
+            header.textContent = column;
+            headerRow.append(header);
           });
-          row.append(makeCell(files));
+          tableHead.append(headerRow);
+          const tableBody = document.createElement("tbody");
 
-          const status = document.createElement("span");
-          status.className = `status-badge ${record.completed ? "done" : "pending"}`;
-          status.textContent = record.completed ? "Realizado" : "Pendiente";
-          row.append(makeCell(status));
+          categoryRecords.forEach((record) => {
+            const row = document.createElement("tr");
 
-          const actions = document.createElement("div");
-          actions.className = "record-actions";
-          const toggleButton = document.createElement("button");
-          toggleButton.className = "icon-button";
-          toggleButton.type = "button";
-          toggleButton.dataset.action = "toggle";
-          toggleButton.dataset.id = record.id;
-          toggleButton.setAttribute("aria-label", record.completed ? "Marcar como pendiente" : "Marcar como realizado");
-          toggleButton.title = toggleButton.getAttribute("aria-label");
-          toggleButton.textContent = record.completed ? "↶" : "✓";
-          actions.append(toggleButton);
+            const nameCell = document.createElement("td");
+            nameCell.className = "customer-name";
+            nameCell.textContent = record.name;
+            if (record.date < chosenDate) {
+              const dateNote = document.createElement("span");
+              dateNote.className = "record-meta";
+              dateNote.textContent = `Pendiente desde ${new Date(`${record.date}T12:00:00`).toLocaleDateString("es-HN")}`;
+              nameCell.append(dateNote);
+            }
+            row.append(nameCell);
+            row.append(makeCell(record.customerId));
+            row.append(makeCell(record.presale));
 
-          const editButton = document.createElement("button");
-          editButton.className = "icon-button";
-          editButton.type = "button";
-          editButton.dataset.action = "edit";
-          editButton.dataset.id = record.id;
-          editButton.setAttribute("aria-label", "Editar registro");
-          editButton.title = "Editar";
-          editButton.textContent = "✎";
-          actions.append(editButton);
+            if (record.type === "entrega") {
+              row.append(makeCell(record.receiverAddress || "—"));
+              row.append(makeCell(record.receiverPhone || "—"));
+              const requestCell = document.createElement("td");
+              if (record.requestUrl) {
+                const requestLink = document.createElement("a");
+                requestLink.className = "request-link";
+                requestLink.href = record.requestUrl;
+                requestLink.target = "_blank";
+                requestLink.rel = "noopener noreferrer";
+                requestLink.textContent = "Abrir solicitud ↗";
+                requestCell.append(requestLink);
+              } else {
+                requestCell.textContent = "—";
+              }
+              row.append(requestCell);
+            } else if (record.type === "credito") {
+              const files = document.createElement("div");
+              files.className = "file-list";
+              (record.attachments || []).forEach((attachment) => {
+                const fileLink = document.createElement("a");
+                const url = URL.createObjectURL(attachment.blob);
+                objectUrls.push(url);
+                fileLink.className = "file-link";
+                fileLink.href = url;
+                fileLink.download = attachment.name;
+                fileLink.title = attachment.name;
+                fileLink.textContent = attachment.name;
+                files.append(fileLink);
+              });
+              row.append(makeCell(files));
+            }
 
-          const deleteButton = document.createElement("button");
-          deleteButton.className = "icon-button delete";
-          deleteButton.type = "button";
-          deleteButton.dataset.action = "delete";
-          deleteButton.dataset.id = record.id;
-          deleteButton.setAttribute("aria-label", "Eliminar registro");
-          deleteButton.title = "Eliminar";
-          deleteButton.textContent = "×";
-          actions.append(deleteButton);
+            const status = document.createElement("span");
+            status.className = `status-badge ${record.completed ? "done" : "pending"}`;
+            status.textContent = record.completed ? "Realizado" : "Pendiente";
+            row.append(makeCell(status));
 
-          if (record.type === "entrega" && !record.completed) {
-            const printButton = document.createElement("button");
-            printButton.className = "icon-button print-button";
-            printButton.type = "button";
-            printButton.dataset.action = "print";
-            printButton.dataset.id = record.id;
-            printButton.setAttribute("aria-label", `Imprimir entrega de ${record.name}`);
-            printButton.title = "Imprimir entrega";
-            printButton.textContent = "Imprimir";
-            actions.append(printButton);
-          }
+            const actions = document.createElement("div");
+            actions.className = "record-actions";
+            const toggleButton = document.createElement("button");
+            toggleButton.className = "icon-button";
+            toggleButton.type = "button";
+            toggleButton.dataset.action = "toggle";
+            toggleButton.dataset.id = record.id;
+            toggleButton.setAttribute("aria-label", record.completed ? "Marcar como pendiente" : "Marcar como realizado");
+            toggleButton.title = toggleButton.getAttribute("aria-label");
+            toggleButton.textContent = record.completed ? "↶" : "✓";
+            actions.append(toggleButton);
 
-          row.append(makeCell(actions));
-          rows.append(row);
+            const editButton = document.createElement("button");
+            editButton.className = "icon-button";
+            editButton.type = "button";
+            editButton.dataset.action = "edit";
+            editButton.dataset.id = record.id;
+            editButton.setAttribute("aria-label", "Editar registro");
+            editButton.title = "Editar";
+            editButton.textContent = "✎";
+            actions.append(editButton);
+
+            const deleteButton = document.createElement("button");
+            deleteButton.className = "icon-button delete";
+            deleteButton.type = "button";
+            deleteButton.dataset.action = "delete";
+            deleteButton.dataset.id = record.id;
+            deleteButton.setAttribute("aria-label", "Eliminar registro");
+            deleteButton.title = "Eliminar";
+            deleteButton.textContent = "×";
+            actions.append(deleteButton);
+
+            if (record.type === "entrega" && !record.completed) {
+              const printButton = document.createElement("button");
+              printButton.className = "icon-button print-button";
+              printButton.type = "button";
+              printButton.dataset.action = "print";
+              printButton.dataset.id = record.id;
+              printButton.setAttribute("aria-label", `Imprimir entrega de ${record.name}`);
+              printButton.title = "Imprimir entrega";
+              printButton.textContent = "▣ Imprimir";
+              actions.append(printButton);
+            }
+
+            row.append(makeCell(actions));
+            tableBody.append(row);
+          });
+
+          table.append(tableHead, tableBody);
+          tableWrap.append(table);
+          group.append(groupHeading, tableWrap);
+          recordGroups.append(group);
         });
 
         const isEmpty = visibleRecords.length === 0;
