@@ -870,6 +870,138 @@
           border-top: 1px solid #596970;
           font-size: 10px;
         }
+
+        .print-checklist-page {
+          break-before: page;
+          page-break-before: always;
+          color: #1c2b32;
+          font-family: Arial, sans-serif;
+        }
+
+        .checklist-header {
+          display: flex;
+          align-items: center;
+          justify-content: space-between;
+          gap: 20px;
+          margin-bottom: 18px;
+          padding-bottom: 12px;
+          border-bottom: 2px solid #087e70;
+        }
+
+        .checklist-logo {
+          display: block;
+          width: 210px;
+          height: auto;
+        }
+
+        .checklist-header h2 {
+          margin: 0;
+          font-size: 18px;
+          text-align: right;
+        }
+
+        .checklist-customer {
+          margin: 0 0 14px;
+          font-size: 11px;
+          line-height: 1.6;
+        }
+
+        .checklist-table {
+          width: 100%;
+          border-collapse: collapse;
+          font-size: 10px;
+        }
+
+        .checklist-table td {
+          padding: 7px 5px;
+          border: 1px solid #596970;
+        }
+
+        .checklist-table td:first-child {
+          width: 49%;
+          font-weight: 600;
+        }
+
+        .checklist-table .td-etiqueta-op {
+          width: 8%;
+          text-align: center;
+        }
+
+        .checklist-table .td-casilla {
+          width: 7%;
+          text-align: center;
+        }
+
+        .casilla-btn {
+          display: inline-flex;
+          width: 14px;
+          height: 14px;
+          align-items: center;
+          justify-content: center;
+          vertical-align: middle;
+        }
+
+        .casilla-btn input {
+          position: absolute;
+          width: 1px;
+          height: 1px;
+          opacity: 0;
+        }
+
+        .casilla-marca {
+          display: block;
+          width: 13px;
+          height: 13px;
+          border: 1px solid #1c2b32;
+        }
+
+        .contenedor-firmas {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 38px;
+          margin-top: 44px;
+        }
+
+        .bloque-firma,
+        .bloque-firma-derecha {
+          display: flex;
+          align-items: flex-end;
+          gap: 10px;
+          min-height: 44px;
+        }
+
+        .marca-x {
+          align-self: center;
+          font-size: 18px;
+          font-weight: 700;
+        }
+
+        .linea-firma {
+          flex: 1;
+          min-height: 34px;
+          padding-top: 7px;
+          border-top: 1px solid #596970;
+          text-align: center;
+        }
+
+        .texto-firma-bold,
+        .texto-firma-sub {
+          font-size: 9px;
+        }
+
+        .texto-firma-bold {
+          font-weight: 700;
+        }
+
+        .notas-pie {
+          margin-top: 24px;
+          font-size: 9px;
+          line-height: 1.5;
+        }
+
+        .notas-pie p {
+          margin: 0 0 5px;
+        }
       }
     </style>
   </head>
@@ -1333,7 +1465,98 @@
           signatures.append(signature);
         });
 
-        deliveryPrint.replaceChildren(heading, meta, grid, signatures);
+        const checklistPage = document.createElement("section");
+        checklistPage.className = "print-checklist-page";
+
+        const checklistHeader = document.createElement("header");
+        checklistHeader.className = "checklist-header";
+        const logo = document.createElement("img");
+        logo.className = "checklist-logo";
+        logo.src = "1.jpg";
+        logo.alt = "Molineros";
+        const checklistTitle = document.createElement("h2");
+        checklistTitle.textContent = "REVISIÓN DE ENTREGA";
+        checklistHeader.append(logo, checklistTitle);
+
+        const customer = document.createElement("p");
+        customer.className = "checklist-customer";
+        customer.textContent = `Cliente: ${record.name} · ID: ${record.customerId} · N.º de preventa: ${record.presale}`;
+
+        const checklistTable = document.createElement("table");
+        checklistTable.className = "checklist-table";
+        const checklistBody = document.createElement("tbody");
+        const questions = [
+          "¿Articulo no presenta componentes quebrados?",
+          "Cliente lleva artículo en vehículo propio",
+        ];
+        questions.forEach((question) => {
+          const row = document.createElement("tr");
+          const questionCell = document.createElement("td");
+          questionCell.textContent = question;
+          row.append(questionCell);
+
+          ["SI", "NO", "N/A"].forEach((option) => {
+            const optionCell = document.createElement("td");
+            optionCell.className = "td-etiqueta-op";
+            optionCell.textContent = option;
+            const checkboxCell = document.createElement("td");
+            checkboxCell.className = "td-casilla";
+            const label = document.createElement("label");
+            label.className = "casilla-btn";
+            const checkbox = document.createElement("input");
+            checkbox.type = "checkbox";
+            checkbox.setAttribute("aria-label", `${question} ${option}`);
+            const mark = document.createElement("span");
+            mark.className = "casilla-marca";
+            label.append(checkbox, mark);
+            checkboxCell.append(label);
+            row.append(optionCell, checkboxCell);
+          });
+          checklistBody.append(row);
+        });
+        checklistTable.append(checklistBody);
+
+        const checklistSignatures = document.createElement("div");
+        checklistSignatures.className = "contenedor-firmas";
+        const signatureDetails = [
+          { title: "FIRMA CLIENTE", subtitle: "Confirmo que estoy conforme" },
+          { subtitle: "Nombre y firma de quien entrega" },
+        ];
+        signatureDetails.forEach((details, index) => {
+          const block = document.createElement("div");
+          block.className = index === 0 ? "bloque-firma" : "bloque-firma-derecha";
+          const mark = document.createElement("div");
+          mark.className = "marca-x";
+          mark.textContent = "X";
+          const line = document.createElement("div");
+          line.className = "linea-firma";
+          if (details.title) {
+            const title = document.createElement("div");
+            title.className = "texto-firma-bold";
+            title.textContent = details.title;
+            line.append(title);
+          }
+          const subtitle = document.createElement("div");
+          subtitle.className = "texto-firma-sub";
+          subtitle.textContent = details.subtitle;
+          line.append(subtitle);
+          block.append(mark, line);
+          checklistSignatures.append(block);
+        });
+
+        const notes = document.createElement("div");
+        notes.className = "notas-pie";
+        [
+          "*Si el cliente lleva artículo en vehículo propio, la comercial no se responsabiliza de daños físicos de la unidad.",
+          "*La revisión es obligatoria; de lo contrario, si el cliente lleva la unidad sin probar y esta presenta falla, se someterá al proceso normal de garantía.",
+        ].forEach((text) => {
+          const note = document.createElement("p");
+          note.textContent = text;
+          notes.append(note);
+        });
+
+        checklistPage.append(checklistHeader, customer, checklistTable, checklistSignatures, notes);
+        deliveryPrint.replaceChildren(heading, meta, grid, signatures, checklistPage);
         window.print();
       }
 
