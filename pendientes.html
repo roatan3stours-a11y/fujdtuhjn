@@ -767,11 +767,6 @@
       }
 
       @media print {
-        @page delivery-document {
-          size: A4 portrait;
-          margin: 0;
-        }
-
         body {
           min-height: 0;
           margin: 0;
@@ -874,19 +869,6 @@
           padding-top: 8px;
           border-top: 1px solid #596970;
           font-size: 10px;
-        }
-
-        .print-document {
-          page: delivery-document;
-          break-before: page;
-          page-break-before: always;
-        }
-
-        .print-document iframe {
-          display: block;
-          width: 100%;
-          height: 100vh;
-          border: 0;
         }
       }
     </style>
@@ -1351,15 +1333,8 @@
           signatures.append(signature);
         });
 
-        const documentPage = document.createElement("div");
-        documentPage.className = "print-document";
-        const documentFrame = document.createElement("iframe");
-        documentFrame.title = "Documento de entrega";
-        documentFrame.addEventListener("load", () => window.print(), { once: true });
-        documentFrame.src = "CHECK.pdf#toolbar=0&navpanes=0&scrollbar=0&view=Fit";
-        documentPage.append(documentFrame);
-
-        deliveryPrint.replaceChildren(heading, meta, grid, signatures, documentPage);
+        deliveryPrint.replaceChildren(heading, meta, grid, signatures);
+        window.print();
       }
 
       function updateFields() {
