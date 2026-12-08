@@ -400,6 +400,13 @@
         font-size: 15px;
       }
 
+      .icon-button.print-button {
+        width: auto;
+        padding: 0 9px;
+        color: var(--accent-dark);
+        font-size: 11px;
+      }
+
       .icon-button.delete {
         color: var(--danger);
       }
@@ -693,6 +700,121 @@
           transition-duration: 0.01ms !important;
         }
       }
+
+      #delivery-print {
+        display: none;
+      }
+
+      @page {
+        size: letter;
+        margin: 0.65in;
+      }
+
+      @media print {
+        body {
+          min-height: 0;
+          margin: 0;
+          padding: 0;
+          background: #fff;
+          color: #1c2b32;
+          font-family: Arial, sans-serif;
+        }
+
+        .shell,
+        #record-dialog {
+          display: none !important;
+        }
+
+        #delivery-print {
+          display: block !important;
+        }
+
+        .print-header {
+          display: flex;
+          justify-content: space-between;
+          gap: 24px;
+          padding-bottom: 18px;
+          border-bottom: 2px solid #087e70;
+        }
+
+        .print-brand {
+          margin: 0 0 6px;
+          color: #087e70;
+          font-size: 11px;
+          font-weight: 700;
+          letter-spacing: 1.4px;
+          text-transform: uppercase;
+        }
+
+        .print-header h1 {
+          margin: 0;
+          font-size: 25px;
+        }
+
+        .print-status {
+          align-self: flex-start;
+          padding: 7px 10px;
+          border: 1px solid #c8873a;
+          border-radius: 4px;
+          color: #80531e;
+          font-size: 11px;
+          font-weight: 700;
+          text-transform: uppercase;
+        }
+
+        .print-meta {
+          margin: 16px 0 24px;
+          color: #596970;
+          font-size: 11px;
+        }
+
+        .print-grid {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 21px 28px;
+        }
+
+        .print-field {
+          min-height: 54px;
+          padding-bottom: 9px;
+          border-bottom: 1px solid #cfd7d5;
+        }
+
+        .print-field.full {
+          grid-column: 1 / -1;
+        }
+
+        .print-field-label {
+          display: block;
+          margin-bottom: 7px;
+          color: #596970;
+          font-size: 10px;
+          font-weight: 700;
+          letter-spacing: 0.5px;
+          text-transform: uppercase;
+        }
+
+        .print-field-value {
+          overflow-wrap: anywhere;
+          font-size: 14px;
+          line-height: 1.45;
+          white-space: pre-wrap;
+        }
+
+        .print-signatures {
+          display: grid;
+          grid-template-columns: 1fr 1fr;
+          gap: 48px;
+          margin-top: 92px;
+          text-align: center;
+        }
+
+        .print-signature {
+          padding-top: 8px;
+          border-top: 1px solid #596970;
+          font-size: 10px;
+        }
+      }
     </style>
   </head>
   <body>
@@ -832,6 +954,8 @@
       </form>
     </dialog>
 
+    <section id="delivery-print" aria-hidden="true"></section>
+
     <script>
       const DB_NAME = "comercial-insular-seguimiento";
       const DB_VERSION = 1;
@@ -852,6 +976,7 @@
       const typeSelect = document.getElementById("record-type");
       const filesInput = document.getElementById("record-files");
       const existingFiles = document.getElementById("existing-files");
+      const deliveryPrint = document.getElementById("delivery-print");
       let database;
       let records = [];
       let editingRecord = null;
@@ -1046,6 +1171,19 @@
           deleteButton.title = "Eliminar";
           deleteButton.textContent = "×";
           actions.append(deleteButton);
+
+          if (record.type === "entrega" && !record.completed) {
+            const printButton = document.createElement("button");
+            printButton.className = "icon-button print-button";
+            printButton.type = "button";
+            printButton.dataset.action = "print";
+            printButton.dataset.id = record.id;
+            printButton.setAttribute("aria-label", `Imprimir entrega de ${record.name}`);
+            printButton.title = "Imprimir entrega";
+            printButton.textContent = "Imprimir";
+            actions.append(printButton);
+          }
+
           row.append(makeCell(actions));
           rows.append(row);
         });
@@ -1055,6 +1193,59 @@
         document.getElementById("empty-title").textContent = dayRecords.length
           ? "No hay resultados con esos filtros"
           : "No hay pendientes abiertos ni realizados hoy";
+      }
+
+      function printDelivery(record) {
+        const heading = document.createElement("header");
+        heading.className = "print-header";
+        const titleGroup = document.createElement("div");
+        const brand = document.createElement("p");
+        brand.className = "print-brand";
+        brand.textContent = "Comercial Insular";
+        const title = document.createElement("h1");
+        title.textContent = "Información de entrega";
+        titleGroup.append(brand, title);
+        const status = document.createElement("span");
+        status.className = "print-status";
+        status.textContent = "Pendiente";
+        heading.append(titleGroup, status);
+
+        const meta = document.createElement("p");
+        meta.className = "print-meta";
+        meta.textContent = `Fecha de seguimiento: ${new Date(`${record.date}T12:00:00`).toLocaleDateString("es-HN")} · Impreso: ${new Date(`${today()}T12:00:00`).toLocaleDateString("es-HN")}`;
+
+        const grid = document.createElement("div");
+        grid.className = "print-grid";
+        const addField = (label, value, full = false) => {
+          const field = document.createElement("div");
+          field.className = `print-field${full ? " full" : ""}`;
+          const fieldLabel = document.createElement("span");
+          fieldLabel.className = "print-field-label";
+          fieldLabel.textContent = label;
+          const fieldValue = document.createElement("div");
+          fieldValue.className = "print-field-value";
+          fieldValue.textContent = value || "—";
+          field.append(fieldLabel, fieldValue);
+          grid.append(field);
+        };
+        addField("Nombre del cliente", record.name);
+        addField("ID del cliente", record.customerId);
+        addField("Número de preventa", record.presale);
+        addField("Celular de quien recibe", record.receiverPhone);
+        addField("Dirección de entrega", record.receiverAddress, true);
+        if (record.requestUrl) addField("Enlace de solicitud", record.requestUrl, true);
+
+        const signatures = document.createElement("div");
+        signatures.className = "print-signatures";
+        ["Entrega realizada por", "Recibido por / firma"].forEach((label) => {
+          const signature = document.createElement("div");
+          signature.className = "print-signature";
+          signature.textContent = label;
+          signatures.append(signature);
+        });
+
+        deliveryPrint.replaceChildren(heading, meta, grid, signatures);
+        window.print();
       }
 
       function updateFields() {
@@ -1141,6 +1332,8 @@
               updatedAt: Date.now(),
             });
             await refreshRecords();
+          } else if (button.dataset.action === "print") {
+            printDelivery(record);
           } else if (button.dataset.action === "delete" && window.confirm(`¿Eliminar el registro de ${record.name}? Esta acción no se puede deshacer.`)) {
             await removeRecord(record.id);
             await refreshRecords();
