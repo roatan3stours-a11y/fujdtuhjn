@@ -750,6 +750,8 @@
                 <th>Cliente</th>
                 <th>ID</th>
                 <th>N.º preventa</th>
+                <th>Dirección de entrega</th>
+                <th>Cel. recibe</th>
                 <th>Solicitud</th>
                 <th>ID / archivos</th>
                 <th>Estado</th>
@@ -803,6 +805,14 @@
             <label for="record-request">Enlace de solicitud</label>
             <input id="record-request" name="requestUrl" type="url" maxlength="1000" placeholder="https://..." />
             <small>Agrega el enlace al formulario o solicitud para abrirlo rápidamente desde la lista.</small>
+          </div>
+          <div class="field full" id="receiver-address-field" hidden>
+            <label for="record-receiver-address">Dirección de entrega *</label>
+            <input id="record-receiver-address" name="receiverAddress" type="text" maxlength="240" autocomplete="street-address" />
+          </div>
+          <div class="field full" id="receiver-phone-field" hidden>
+            <label for="record-receiver-phone">Celular de quien recibe *</label>
+            <input id="record-receiver-phone" name="receiverPhone" type="tel" maxlength="30" autocomplete="tel" />
           </div>
           <div class="field full" id="files-field" hidden>
             <label for="record-files">Documentos de identidad</label>
@@ -945,7 +955,7 @@
 
         const visibleRecords = dayRecords
           .filter((record) => category === "all" || record.type === category)
-          .filter((record) => !query || [record.name, record.customerId, record.presale].some((value) => escapeText(value).toLocaleLowerCase("es").includes(query)))
+          .filter((record) => !query || [record.name, record.customerId, record.presale, record.receiverAddress, record.receiverPhone].some((value) => escapeText(value).toLocaleLowerCase("es").includes(query)))
           .sort((a, b) => Number(a.completed) - Number(b.completed) || b.updatedAt - a.updatedAt);
 
         rows.replaceChildren();
@@ -968,6 +978,8 @@
           row.append(nameCell);
           row.append(makeCell(record.customerId));
           row.append(makeCell(record.presale));
+          row.append(makeCell(record.receiverAddress || "—"));
+          row.append(makeCell(record.receiverPhone || "—"));
 
           const requestCell = document.createElement("td");
           if (record.requestUrl) {
@@ -1046,7 +1058,12 @@
       }
 
       function updateFields() {
-        document.getElementById("request-field").hidden = typeSelect.value !== "entrega";
+        const isDelivery = typeSelect.value === "entrega";
+        document.getElementById("request-field").hidden = !isDelivery;
+        document.getElementById("receiver-address-field").hidden = !isDelivery;
+        document.getElementById("receiver-phone-field").hidden = !isDelivery;
+        document.getElementById("record-receiver-address").required = isDelivery;
+        document.getElementById("record-receiver-phone").required = isDelivery;
         document.getElementById("files-field").hidden = typeSelect.value !== "credito";
       }
 
@@ -1083,6 +1100,8 @@
         document.getElementById("record-id").value = record ? record.customerId : "";
         document.getElementById("record-presale").value = record ? record.presale : "";
         document.getElementById("record-request").value = record ? (record.requestUrl || "") : "";
+        document.getElementById("record-receiver-address").value = record ? (record.receiverAddress || "") : "";
+        document.getElementById("record-receiver-phone").value = record ? (record.receiverPhone || "") : "";
         document.getElementById("record-date").value = record ? record.date : filterDate.value;
         filesInput.value = "";
         renderExistingAttachments();
@@ -1148,6 +1167,8 @@
           customerId: document.getElementById("record-id").value.trim(),
           presale: document.getElementById("record-presale").value.trim(),
           requestUrl: typeSelect.value === "entrega" ? document.getElementById("record-request").value.trim() : "",
+          receiverAddress: typeSelect.value === "entrega" ? document.getElementById("record-receiver-address").value.trim() : "",
+          receiverPhone: typeSelect.value === "entrega" ? document.getElementById("record-receiver-phone").value.trim() : "",
           date: document.getElementById("record-date").value,
           attachments: typeSelect.value === "credito" ? [...keptAttachments, ...newAttachments] : [],
           completed: editingRecord ? editingRecord.completed : false,
