@@ -870,6 +870,18 @@
           border-top: 1px solid #596970;
           font-size: 10px;
         }
+
+        .print-document {
+          break-before: page;
+          page-break-before: always;
+        }
+
+        .print-document iframe {
+          display: block;
+          width: 100%;
+          height: 9.7in;
+          border: 0;
+        }
       }
     </style>
   </head>
@@ -1333,8 +1345,15 @@
           signatures.append(signature);
         });
 
-        deliveryPrint.replaceChildren(heading, meta, grid, signatures);
-        window.print();
+        const documentPage = document.createElement("div");
+        documentPage.className = "print-document";
+        const documentFrame = document.createElement("iframe");
+        documentFrame.title = "Documento de entrega";
+        documentFrame.src = "CHECK.pdf";
+        documentPage.append(documentFrame);
+
+        deliveryPrint.replaceChildren(heading, meta, grid, signatures, documentPage);
+        documentFrame.addEventListener("load", () => window.print(), { once: true });
       }
 
       function updateFields() {
