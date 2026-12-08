@@ -875,11 +875,8 @@
           font-size: 10px;
         }
 
-        .print-checklist-frame {
+        .print-checklist-page {
           display: block;
-          width: 100%;
-          height: 11in;
-          border: 0;
           break-before: page;
           page-break-before: always;
         }
@@ -1346,17 +1343,73 @@
           signatures.append(signature);
         });
 
-        const checklistFrame = document.createElement("iframe");
-        checklistFrame.className = "print-checklist-frame";
-        checklistFrame.title = "Checklist de entrega";
-        checklistFrame.addEventListener("load", () => {
-          window.print();
-        }, { once: true });
-
         const deliveryPage = document.createElement("section");
         deliveryPage.className = "print-delivery-page";
         deliveryPage.append(heading, meta, grid, signatures);
-        deliveryPrint.replaceChildren(deliveryPage, checklistFrame);
+
+        const checklistFrame = document.createElement("iframe");
+        checklistFrame.hidden = true;
+        checklistFrame.title = "Cargando checklist de entrega";
+        checklistFrame.addEventListener("load", () => {
+          let checklistDocument;
+          try {
+            checklistDocument = checklistFrame.contentDocument;
+          } catch (error) {
+            checklistFrame.remove();
+            if (error instanceof DOMException && error.name === "SecurityError") {
+              showError("No se pudo cargar el checklist desde el mismo sitio. Verifica la ubicación de chek.html.");
+              return;
+            }
+            throw error;
+          }
+
+          const checklistStyles = checklistDocument?.querySelector("style");
+          const checklistContent = checklistDocument?.querySelector(".hoja-carta");
+          if (!checklistStyles || !checklistContent) {
+            checklistFrame.remove();
+            showError("No se encontró el formato completo en chek.html.");
+            return;
+          }
+
+          const checklistPage = document.createElement("section");
+          checklistPage.className = "print-checklist-page";
+          const checklistShadow = checklistPage.attachShadow({ mode: "open" });
+          const checklistLayout = document.createElement("style");
+          checklistLayout.textContent = `
+            :host {
+              display: block;
+              color: #000;
+              font-family: Calibri, Arial, Helvetica, sans-serif;
+            }
+            .hoja-carta {
+              width: 100%;
+              min-height: 0;
+              margin: 0;
+              padding: 10mm 14mm;
+              box-shadow: none;
+            }
+          `;
+          checklistShadow.append(
+            checklistStyles.cloneNode(true),
+            checklistContent.cloneNode(true),
+            checklistLayout,
+          );
+          checklistFrame.remove();
+          deliveryPrint.replaceChildren(deliveryPage, checklistPage);
+          const printWhenReady = () => requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
+          const logo = checklistShadow.querySelector(".header-logo img");
+          if (!logo) {
+            showError("No se encontró el logo en el formato de chek.html.");
+          } else if (logo.complete) {
+            if (logo.naturalWidth) printWhenReady();
+            else showError("No se pudo cargar 1.jpg para el checklist.");
+          } else {
+            logo.addEventListener("load", printWhenReady, { once: true });
+            logo.addEventListener("error", () => showError("No se pudo cargar 1.jpg para el checklist."), { once: true });
+          }
+        }, { once: true });
+
+        document.body.append(checklistFrame);
         checklistFrame.src = "chek.html";
       }
 
