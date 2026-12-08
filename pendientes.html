@@ -1403,7 +1403,7 @@
       filterType.addEventListener("change", render);
       searchInput.addEventListener("input", render);
 
-      rows.addEventListener("click", async (event) => {
+      recordGroups.addEventListener("click", async (event) => {
         const button = event.target.closest("button[data-action]");
         if (!button) return;
         const record = records.find((item) => item.id === button.dataset.id);
