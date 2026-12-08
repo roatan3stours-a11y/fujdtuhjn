@@ -786,13 +786,42 @@
         }
 
         .print-delivery-page {
+          position: relative;
+          display: flex;
+          min-height: 11in;
+          flex-direction: column;
           padding: 0.65in;
+        }
+
+        .print-delivery-page::before {
+          position: absolute;
+          top: 0;
+          bottom: 0;
+          left: 50%;
+          border-left: 1px solid #596970;
+          content: "";
+        }
+
+        .print-delivery-columns {
+          display: grid;
+          grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+          flex: 1;
+          min-height: 0;
+          gap: 0;
+          align-items: stretch;
+        }
+
+        .print-delivery-info {
+          display: flex;
+          flex-direction: column;
+          min-width: 0;
+          padding-right: 18px;
         }
 
         .print-header {
           display: flex;
           justify-content: space-between;
-          gap: 24px;
+          gap: 10px;
           padding-bottom: 18px;
           border-bottom: 2px solid #087e70;
         }
@@ -808,35 +837,35 @@
 
         .print-header h1 {
           margin: 0;
-          font-size: 25px;
+          font-size: 20px;
         }
 
         .print-status {
           align-self: flex-start;
-          padding: 7px 10px;
+          padding: 6px 7px;
           border: 1px solid #c8873a;
           border-radius: 4px;
           color: #80531e;
-          font-size: 11px;
+          font-size: 9px;
           font-weight: 700;
           text-transform: uppercase;
         }
 
         .print-meta {
-          margin: 16px 0 24px;
+          margin: 12px 0 16px;
           color: #596970;
-          font-size: 11px;
+          font-size: 10px;
         }
 
         .print-grid {
           display: grid;
-          grid-template-columns: 1fr 1fr;
-          gap: 21px 28px;
+          grid-template-columns: 1fr;
+          gap: 12px;
         }
 
         .print-field {
-          min-height: 54px;
-          padding-bottom: 9px;
+          min-height: 44px;
+          padding-bottom: 7px;
           border-bottom: 1px solid #cfd7d5;
         }
 
@@ -861,11 +890,17 @@
           white-space: pre-wrap;
         }
 
+        .print-invoice-area {
+          min-width: 0;
+          padding-left: 18px;
+        }
+
         .print-signatures {
           display: grid;
           grid-template-columns: 1fr 1fr;
           gap: 48px;
-          margin-top: 92px;
+          margin-top: auto;
+          padding-top: 32px;
           text-align: center;
         }
 
@@ -1345,12 +1380,24 @@
 
         const deliveryPage = document.createElement("section");
         deliveryPage.className = "print-delivery-page";
-        deliveryPage.append(heading, meta, grid, signatures);
+        const deliveryColumns = document.createElement("div");
+        deliveryColumns.className = "print-delivery-columns";
+        const deliveryInfo = document.createElement("section");
+        deliveryInfo.className = "print-delivery-info";
+        deliveryInfo.append(heading, meta, grid, signatures);
+        const invoiceArea = document.createElement("section");
+        invoiceArea.className = "print-invoice-area";
+        deliveryColumns.append(deliveryInfo, invoiceArea);
+        deliveryPage.append(deliveryColumns);
 
         const checklistFrame = document.createElement("iframe");
         checklistFrame.hidden = true;
         checklistFrame.title = "Cargando checklist de entrega";
-        checklistFrame.addEventListener("load", () => {
+        const checklistUrl = new URL("chek.html", document.baseURI).href;
+        const handleChecklistLoad = () => {
+          if (checklistFrame.contentDocument?.URL !== checklistUrl) return;
+          checklistFrame.removeEventListener("load", handleChecklistLoad);
+
           let checklistDocument;
           try {
             checklistDocument = checklistFrame.contentDocument;
@@ -1394,6 +1441,30 @@
             checklistContent.cloneNode(true),
             checklistLayout,
           );
+
+          const fillChecklistField = (labelText, value) => {
+            const field = [...checklistShadow.querySelectorAll(".datos-cliente .campo-linea")]
+              .find((row) => row.querySelector(".etiqueta")?.textContent.trim() === labelText);
+            const line = field?.querySelector(".linea-escribir");
+            if (!line) return false;
+            line.textContent = value || "";
+            line.style.display = "block";
+            line.style.width = "auto";
+            line.style.flex = "1";
+            line.style.height = "auto";
+            line.style.minHeight = "12px";
+            line.style.overflowWrap = "anywhere";
+            return true;
+          };
+          if (
+            !fillChecklistField("Cliente:", record.name) ||
+            !fillChecklistField("Dirección de entrega:", record.receiverAddress)
+          ) {
+            checklistFrame.remove();
+            showError("No se encontraron los campos de cliente y dirección en chek.html.");
+            return;
+          }
+
           checklistFrame.remove();
           deliveryPrint.replaceChildren(deliveryPage, checklistPage);
           const printWhenReady = () => requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
@@ -1407,10 +1478,11 @@
             logo.addEventListener("load", printWhenReady, { once: true });
             logo.addEventListener("error", () => showError("No se pudo cargar 1.jpg para el checklist."), { once: true });
           }
-        }, { once: true });
+        };
+        checklistFrame.addEventListener("load", handleChecklistLoad);
 
-        document.body.append(checklistFrame);
         checklistFrame.src = "chek.html";
+        document.body.append(checklistFrame);
       }
 
       function updateFields() {
