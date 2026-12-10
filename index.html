@@ -662,6 +662,10 @@
         actualizarSucursal();
       }
 
+      if (!localStorage.getItem(SUCURSAL_KEY)) {
+        localStorage.setItem(SUCURSAL_KEY, "fuertes");
+      }
+
       window.addEventListener("storage", (event) => {
         if (event.key === SUCURSAL_KEY || event.key === null) {
           actualizarSucursal();

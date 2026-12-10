@@ -287,7 +287,36 @@
       }
 
       #filter-type {
-        width: 165px;
+        display: flex;
+        flex-wrap: wrap;
+        gap: 7px;
+      }
+
+      .filter-type-button {
+        min-height: 36px;
+        padding: 0 12px;
+        border: 1px solid var(--line);
+        border-radius: 999px;
+        background: #fff;
+        color: var(--muted);
+        cursor: pointer;
+        font: inherit;
+        font-size: 12px;
+        font-weight: 700;
+        transition: 160ms ease;
+      }
+
+      .filter-type-button:hover {
+        border-color: #9abbb3;
+        background: var(--accent-soft);
+        color: var(--ink);
+      }
+
+      .filter-type-button.active {
+        border-color: var(--accent);
+        background: var(--accent);
+        color: #fff;
+        box-shadow: 0 5px 12px rgba(8, 126, 112, 0.14);
       }
 
       #search-records {
@@ -732,6 +761,14 @@
           width: 100%;
         }
 
+        #filter-type {
+          flex-direction: column;
+        }
+
+        .filter-type-button {
+          width: 100%;
+        }
+
         .form-grid {
           grid-template-columns: 1fr;
         }
@@ -967,11 +1004,11 @@
           <div class="toolbar-fields">
             <label for="filter-date">Día</label>
             <input id="filter-date" type="date" aria-label="Filtrar por día" />
-            <select id="filter-type" aria-label="Filtrar por categoría">
-              <option value="credito">Créditos</option>
-              <option value="entrega">Entregas</option>
-              <option value="cotizacion">Cotizaciones</option>
-            </select>
+            <div id="filter-type" role="group" aria-label="Filtrar por categoría" data-value="credito">
+              <button class="filter-type-button active" type="button" data-type="credito" aria-pressed="true">Créditos</button>
+              <button class="filter-type-button" type="button" data-type="entrega" aria-pressed="false">Entregas</button>
+              <button class="filter-type-button" type="button" data-type="cotizacion" aria-pressed="false">Cotizaciones</button>
+            </div>
             <input id="search-records" type="search" placeholder="Buscar cliente o preventa" aria-label="Buscar registros" />
           </div>
         </div>
@@ -1159,7 +1196,7 @@
         objectUrls.forEach(URL.revokeObjectURL);
         objectUrls = [];
         const chosenDate = filterDate.value;
-        const category = filterType.value;
+        const category = filterType.dataset.value;
         const query = searchInput.value.trim().toLocaleLowerCase("es");
         const openRecords = records.filter((record) => !record.completed && record.date <= chosenDate);
         const completedToday = records.filter((record) => record.completed && (record.completedDate || record.date) === chosenDate);
@@ -1564,7 +1601,17 @@
       document.getElementById("cancel-dialog").addEventListener("click", () => dialog.close());
       typeSelect.addEventListener("change", updateFields);
       filterDate.addEventListener("change", render);
-      filterType.addEventListener("change", render);
+      filterType.addEventListener("click", (event) => {
+        const button = event.target.closest("button[data-type]");
+        if (!button) return;
+        filterType.dataset.value = button.dataset.type;
+        filterType.querySelectorAll("button[data-type]").forEach((filterButton) => {
+          const active = filterButton === button;
+          filterButton.classList.toggle("active", active);
+          filterButton.setAttribute("aria-pressed", String(active));
+        });
+        render();
+      });
       searchInput.addEventListener("input", render);
 
       recordGroups.addEventListener("click", async (event) => {
