@@ -1222,7 +1222,7 @@
 
         const categories = [
           { type: "entrega", label: "Entregas", tableClass: "delivery-table", columns: ["Cliente", "ID cliente", "N.º preventa", "Dirección de entrega", "Cel. recibe", "Solicitud", "Estado", "Acciones"] },
-          { type: "cotizacion", label: "Solicitudes / cotizaciones", tableClass: "quote-table", columns: ["Cliente", "ID cliente", "N.º preventa", "Estado", "Acciones"] },
+          { type: "cotizacion", label: "Solicitudes / cotizaciones", tableClass: "quote-table", columns: ["Cliente", "ID cliente", "N.º preventa", "Cotización", "Estado", "Acciones"] },
           { type: "credito", label: "Otros / créditos", tableClass: "credit-table", columns: ["Cliente", "Teléfono", "Artículo", "ID cliente", "N.º preventa", "ID / archivos", "Estado", "Acciones"] },
         ];
 
@@ -1309,6 +1309,20 @@
                 files.append(fileLink);
               });
               row.append(makeCell(files));
+            } else if (record.type === "cotizacion") {
+              const quoteCell = document.createElement("td");
+              if (record.requestUrl) {
+                const quoteLink = document.createElement("a");
+                quoteLink.className = "request-link";
+                quoteLink.href = record.requestUrl;
+                quoteLink.target = "_blank";
+                quoteLink.rel = "noopener noreferrer";
+                quoteLink.textContent = record.article || "Abrir cotización";
+                quoteCell.append(quoteLink);
+              } else {
+                quoteCell.textContent = "—";
+              }
+              row.append(quoteCell);
             }
 
             const status = document.createElement("span");
