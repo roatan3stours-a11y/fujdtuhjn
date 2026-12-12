@@ -157,6 +157,47 @@
         line-height: 1.4;
       }
 
+      .camera-box {
+        display: none;
+        margin-top: 10px;
+      }
+
+      .camera-box.active {
+        display: block;
+      }
+
+      .camera-box video {
+        width: 100%;
+        max-height: 220px;
+        object-fit: cover;
+        border-radius: 8px;
+        background: #020617;
+      }
+
+      .camera-actions {
+        display: flex;
+        gap: 8px;
+        margin-top: 8px;
+      }
+
+      .camera-button {
+        flex: 1;
+        padding: 8px 10px;
+        border: 1px solid #cbd5e1;
+        border-radius: 7px;
+        background: #fff;
+        color: #0f172a;
+        font-size: 12px;
+        font-weight: 700;
+        cursor: pointer;
+      }
+
+      .camera-button.primary {
+        border-color: #0f172a;
+        background: #0f172a;
+        color: #fff;
+      }
+
       .print-button {
         width: 100%;
         margin-top: 16px;
@@ -318,14 +359,26 @@
               <input id="fechaDoc" type="date" />
             </div>
             <div class="field-box">
-              <label for="fotoTelefono">Foto de etiqueta del teléfono (IMEI y serie)</label>
-              <input id="fotoTelefono" type="file" accept="image/*" />
-              <p class="scan-status" id="estadoTelefono" aria-live="polite">Carga una foto clara de la etiqueta. Se leerán los códigos y el texto en este dispositivo.</p>
+              <label>Etiqueta del teléfono (IMEI y serie)</label>
+              <button id="abrirCamaraTelefono" class="camera-button primary" type="button">Detectar IMEI y serie con cámara</button>
+              <div id="contenedorCamaraTelefono" class="camera-box">
+                <video id="camaraTelefono" autoplay muted playsinline></video>
+                <div class="camera-actions">
+                  <button id="detenerCamaraTelefono" class="camera-button" type="button">Detener cámara</button>
+                </div>
+              </div>
+              <p class="scan-status" id="estadoTelefono" aria-live="polite">Escribe manualmente o usa la cámara para leer IMEI y serie.</p>
             </div>
             <div class="field-box">
-              <label for="fotoIdentidad">Foto de identidad del cliente (nombre e identidad)</label>
-              <input id="fotoIdentidad" type="file" accept="image/*" />
-              <p class="scan-status" id="estadoIdentidad" aria-live="polite">Carga el frente de la identidad. Revisa los datos reconocidos antes de imprimir.</p>
+              <label>Identidad del cliente (nombre e identidad)</label>
+              <button id="abrirCamaraIdentidad" class="camera-button primary" type="button">Detectar identidad con cámara</button>
+              <div id="contenedorCamaraIdentidad" class="camera-box">
+                <video id="camaraIdentidad" autoplay muted playsinline></video>
+                <div class="camera-actions">
+                  <button id="detenerCamaraIdentidad" class="camera-button" type="button">Detener cámara</button>
+                </div>
+              </div>
+              <p class="scan-status" id="estadoIdentidad" aria-live="polite">Escribe manualmente o usa la cámara. Revisa los datos antes de imprimir.</p>
             </div>
           </div>
           <button class="print-button" type="button" onclick="window.print()">
@@ -465,6 +518,14 @@
 
       let solicitudTelefono = 0;
       let solicitudIdentidad = 0;
+      let flujoCamaraTelefono = null;
+      let lectorCamaraTelefono = null;
+      let bucleCamaraTelefono = null;
+      let deteccionCamaraActiva = false;
+      let flujoCamaraIdentidad = null;
+      let intervaloCamaraIdentidad = null;
+      let deteccionIdentidadActiva = false;
+      let reconocimientoIdentidadEnCurso = false;
 
       const mostrarEstadoEscaneo = (id, mensaje) => {
         document.getElementById(id).textContent = mensaje;
@@ -552,39 +613,114 @@
         return { imei, serie };
       };
 
-      const procesarFotoTelefono = async (event) => {
-        const archivo = event.target.files[0];
-        event.target.value = '';
-        if (!archivo) return;
+      const detectarDatosCodigoEnVivo = (codigo) => {
+        const limpio = String(codigo || '').replace(/\s/g, '').toUpperCase();
+        const coincidenciaIMEI = limpio.match(/\d{15}/);
+        const imeiDetectado = coincidenciaIMEI ? coincidenciaIMEI[0] : '';
 
-        const solicitud = ++solicitudTelefono;
-        const estadoId = 'estadoTelefono';
-        mostrarEstadoEscaneo(estadoId, 'Leyendo códigos de barras y texto de la etiqueta…');
-        let urlImagen = '';
-        try {
-          if (typeof Tesseract === 'undefined') throw new Error('No se pudo cargar el motor OCR.');
-          const cargada = await cargarImagen(archivo);
-          urlImagen = cargada.url;
-          const [lecturaCodigo, lecturaTexto] = await Promise.all([
-            leerCodigosBarra(cargada.imagen),
-            Tesseract.recognize(cargada.imagen, 'eng')
-          ]);
-          if (solicitud !== solicitudTelefono) return;
-          const datos = extraerDatosTelefono(lecturaTexto.data.text, lecturaCodigo.codigos);
-          if (datos.imei) fields.imei.value = datos.imei;
-          if (datos.serie) fields.serie.value = datos.serie;
+        if (/^\d{15}$/.test(imeiDetectado) && esIMEIValido(imeiDetectado)) {
+          fields.imei.value = imeiDetectado;
           fields.imei.dispatchEvent(new Event('input'));
+        } else if (/^[A-Z0-9][A-Z0-9-]{5,19}$/i.test(limpio) && /[A-Z]/i.test(limpio) && !/^\d{15}$/.test(limpio)) {
+          fields.serie.value = limpio.replace(/-/g, '');
           fields.serie.dispatchEvent(new Event('input'));
+        }
 
-          const encontrados = [datos.imei && 'IMEI', datos.serie && 'serie'].filter(Boolean);
-          mostrarEstadoEscaneo(estadoId, encontrados.length
-            ? `Detectado: ${encontrados.join(' y ')}. Verifica los datos antes de imprimir.${lecturaCodigo.aviso ? ` ${lecturaCodigo.aviso}` : ''}`
-            : `No se detectaron IMEI ni serie. Escribe los datos manualmente o prueba con una foto más clara.${lecturaCodigo.aviso ? ` ${lecturaCodigo.aviso}` : ''}`);
+        const encontrados = [];
+        if (/^\d{15}$/.test(fields.imei.value) && esIMEIValido(fields.imei.value)) encontrados.push('IMEI');
+        if (/^[A-Z0-9]{6,20}$/i.test(fields.serie.value) && /[A-Z]/i.test(fields.serie.value)) encontrados.push('serie');
+
+        if (encontrados.length) {
+          mostrarEstadoEscaneo('estadoTelefono', `Detectado: ${encontrados.join(' y ')}. Verifica los datos antes de imprimir.`);
+        }
+
+        if (encontrados.length === 2) detenerCamaraTelefono();
+      };
+
+      const detenerCamaraTelefono = () => {
+        deteccionCamaraActiva = false;
+        if (bucleCamaraTelefono) cancelAnimationFrame(bucleCamaraTelefono);
+        bucleCamaraTelefono = null;
+        if (lectorCamaraTelefono) {
+          lectorCamaraTelefono.reset();
+          lectorCamaraTelefono = null;
+        }
+        if (flujoCamaraTelefono) {
+          flujoCamaraTelefono.getTracks().forEach(track => track.stop());
+          flujoCamaraTelefono = null;
+        }
+        const video = document.getElementById('camaraTelefono');
+        video.srcObject = null;
+        document.getElementById('contenedorCamaraTelefono').classList.remove('active');
+      };
+
+      const escanearConBarcodeDetector = async (video) => {
+        if (!deteccionCamaraActiva) return;
+        try {
+          const detector = new window.BarcodeDetector({
+            formats: ['code_128', 'code_39', 'ean_13', 'ean_8', 'itf', 'qr_code', 'datamatrix']
+          });
+          const revisarFrame = async () => {
+            if (!deteccionCamaraActiva) return;
+            try {
+              const resultados = await detector.detect(video);
+              resultados.forEach(resultado => detectarDatosCodigoEnVivo(resultado.rawValue));
+            } catch (error) {
+              console.error('Error al detectar código con la cámara:', error);
+            }
+            if (deteccionCamaraActiva) bucleCamaraTelefono = requestAnimationFrame(revisarFrame);
+          };
+          revisarFrame();
         } catch (error) {
-          console.error('Error al leer la etiqueta del teléfono:', error);
-          mostrarEstadoEscaneo(estadoId, 'No se pudo procesar la foto. Verifica la conexión e inténtalo de nuevo.');
-        } finally {
-          if (urlImagen) URL.revokeObjectURL(urlImagen);
+          console.error('No se pudo iniciar BarcodeDetector:', error);
+          await escanearConZXing(video);
+        }
+      };
+
+      const escanearConZXing = async (video) => {
+        if (typeof ZXing === 'undefined') {
+          mostrarEstadoEscaneo('estadoTelefono', 'El navegador no admite detección de códigos en vivo.');
+          detenerCamaraTelefono();
+          return;
+        }
+
+        lectorCamaraTelefono = new ZXing.BrowserMultiFormatReader();
+        lectorCamaraTelefono.decodeFromVideoElement(video, (resultado, error) => {
+          if (!deteccionCamaraActiva) return;
+          if (resultado) detectarDatosCodigoEnVivo(resultado.getText());
+          if (error && error.name !== 'NotFoundException') {
+            console.error('Error al leer código con ZXing:', error);
+          }
+        });
+      };
+
+      const abrirCamaraTelefono = async () => {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          mostrarEstadoEscaneo('estadoTelefono', 'Esta cámara no está disponible en el navegador.');
+          return;
+        }
+
+        try {
+          flujoCamaraTelefono = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' } },
+            audio: false
+          });
+          const video = document.getElementById('camaraTelefono');
+          video.srcObject = flujoCamaraTelefono;
+          await video.play();
+          document.getElementById('contenedorCamaraTelefono').classList.add('active');
+          deteccionCamaraActiva = true;
+          mostrarEstadoEscaneo('estadoTelefono', 'Cámara activa. Enfoca primero el código de barras del IMEI y luego el de la serie.');
+
+          if (window.BarcodeDetector) {
+            await escanearConBarcodeDetector(video);
+          } else {
+            await escanearConZXing(video);
+          }
+        } catch (error) {
+          console.error('No se pudo abrir la cámara:', error);
+          detenerCamaraTelefono();
+          mostrarEstadoEscaneo('estadoTelefono', 'No se pudo activar la cámara. Permite el acceso y usa HTTPS o localhost.');
         }
       };
 
@@ -637,40 +773,100 @@
         return { nombre: nombre.replace(/\s+/g, ' ').trim(), identidad: identidadFormateada };
       };
 
-      const procesarFotoIdentidad = async (event) => {
-        const archivo = event.target.files[0];
-        event.target.value = '';
-        if (!archivo) return;
+      const detenerCamaraIdentidad = () => {
+        deteccionIdentidadActiva = false;
+        if (intervaloCamaraIdentidad) clearInterval(intervaloCamaraIdentidad);
+        intervaloCamaraIdentidad = null;
+        reconocimientoIdentidadEnCurso = false;
+        if (flujoCamaraIdentidad) {
+          flujoCamaraIdentidad.getTracks().forEach(track => track.stop());
+          flujoCamaraIdentidad = null;
+        }
+        const video = document.getElementById('camaraIdentidad');
+        video.srcObject = null;
+        document.getElementById('contenedorCamaraIdentidad').classList.remove('active');
+      };
 
-        const solicitud = ++solicitudIdentidad;
-        const estadoId = 'estadoIdentidad';
-        mostrarEstadoEscaneo(estadoId, 'Reconociendo nombre e identidad…');
-        let urlImagen = '';
+      const reconocerFrameIdentidad = async () => {
+        if (!deteccionIdentidadActiva || reconocimientoIdentidadEnCurso) return;
+        if (typeof Tesseract === 'undefined') {
+          mostrarEstadoEscaneo('estadoIdentidad', 'No se pudo cargar el lector de texto.');
+          detenerCamaraIdentidad();
+          return;
+        }
+
+        const video = document.getElementById('camaraIdentidad');
+        if (!video.videoWidth || !video.videoHeight) return;
+        reconocimientoIdentidadEnCurso = true;
         try {
-          if (typeof Tesseract === 'undefined') throw new Error('No se pudo cargar el motor OCR.');
-          const cargada = await cargarImagen(archivo);
-          urlImagen = cargada.url;
-          const resultado = await Tesseract.recognize(cargada.imagen, 'spa');
-          if (solicitud !== solicitudIdentidad) return;
+          const canvas = document.createElement('canvas');
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+          const resultado = await Tesseract.recognize(canvas, 'spa');
+          if (!deteccionIdentidadActiva) return;
           const datos = extraerDatosCliente(resultado.data.text);
-          if (datos.nombre) fields.clienteNombre.value = datos.nombre;
-          if (datos.identidad) fields.clienteDni.value = datos.identidad;
-          fields.clienteNombre.dispatchEvent(new Event('input'));
-          fields.clienteDni.dispatchEvent(new Event('input'));
+          if (datos.nombre) {
+            fields.clienteNombre.value = datos.nombre;
+            fields.clienteNombre.dispatchEvent(new Event('input'));
+          }
+          if (datos.identidad) {
+            fields.clienteDni.value = datos.identidad;
+            fields.clienteDni.dispatchEvent(new Event('input'));
+          }
 
-          mostrarEstadoEscaneo(estadoId, datos.nombre || datos.identidad
-            ? 'Datos detectados. Revisa el nombre y la identidad antes de imprimir.'
-            : 'No se detectaron los datos. Prueba con una foto más clara o complétalos manualmente.');
+          const encontrados = [datos.nombre && 'nombre', datos.identidad && 'identidad'].filter(Boolean);
+          if (encontrados.length) {
+            mostrarEstadoEscaneo('estadoIdentidad', `Detectado: ${encontrados.join(' y ')}. Verifica los datos antes de imprimir.`);
+          }
+          if (datos.nombre && datos.identidad) detenerCamaraIdentidad();
         } catch (error) {
-          console.error('Error al leer la identidad del cliente:', error);
-          mostrarEstadoEscaneo(estadoId, 'No se pudo procesar la foto. Verifica la conexión e inténtalo de nuevo.');
+          console.error('Error al reconocer la identidad:', error);
+          mostrarEstadoEscaneo('estadoIdentidad', 'No se pudo reconocer el texto. Ajusta el frente de la identidad.');
         } finally {
-          if (urlImagen) URL.revokeObjectURL(urlImagen);
+          reconocimientoIdentidadEnCurso = false;
         }
       };
 
-      document.getElementById('fotoTelefono').addEventListener('change', procesarFotoTelefono);
-      document.getElementById('fotoIdentidad').addEventListener('change', procesarFotoIdentidad);
+      const abrirCamaraIdentidad = async () => {
+        if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+          mostrarEstadoEscaneo('estadoIdentidad', 'Esta cámara no está disponible en el navegador.');
+          return;
+        }
+        if (typeof Tesseract === 'undefined') {
+          mostrarEstadoEscaneo('estadoIdentidad', 'No se pudo cargar el lector de texto.');
+          return;
+        }
+
+        try {
+          flujoCamaraIdentidad = await navigator.mediaDevices.getUserMedia({
+            video: { facingMode: { ideal: 'environment' } },
+            audio: false
+          });
+          const video = document.getElementById('camaraIdentidad');
+          video.srcObject = flujoCamaraIdentidad;
+          await video.play();
+          document.getElementById('contenedorCamaraIdentidad').classList.add('active');
+          deteccionIdentidadActiva = true;
+          mostrarEstadoEscaneo('estadoIdentidad', 'Cámara activa. Enfoca el frente completo de la identidad.');
+          intervaloCamaraIdentidad = setInterval(reconocerFrameIdentidad, 3000);
+        } catch (error) {
+          console.error('No se pudo abrir la cámara:', error);
+          detenerCamaraIdentidad();
+          mostrarEstadoEscaneo('estadoIdentidad', 'No se pudo activar la cámara. Permite el acceso y usa HTTPS o localhost.');
+        }
+      };
+
+      document.getElementById('abrirCamaraTelefono').addEventListener('click', abrirCamaraTelefono);
+      document.getElementById('detenerCamaraTelefono').addEventListener('click', () => {
+        detenerCamaraTelefono();
+        mostrarEstadoEscaneo('estadoTelefono', 'Cámara detenida.');
+      });
+      document.getElementById('abrirCamaraIdentidad').addEventListener('click', abrirCamaraIdentidad);
+      document.getElementById('detenerCamaraIdentidad').addEventListener('click', () => {
+        detenerCamaraIdentidad();
+        mostrarEstadoEscaneo('estadoIdentidad', 'Cámara detenida.');
+      });
 
       Object.entries(fields).forEach(([key, input]) => {
         input.addEventListener('input', () => {
