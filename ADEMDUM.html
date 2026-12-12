@@ -705,10 +705,18 @@
         }
 
         try {
-          flujoCamaraTelefono = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: 'environment' } },
-            audio: false
-          });
+          try {
+            flujoCamaraTelefono = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: { ideal: 'environment' } },
+              audio: false
+            });
+          } catch (error) {
+            if (error.name !== 'NotFoundError' && error.name !== 'DevicesNotFoundError') throw error;
+            flujoCamaraTelefono = await navigator.mediaDevices.getUserMedia({
+              video: true,
+              audio: false
+            });
+          }
           const video = document.getElementById('camaraTelefono');
           video.srcObject = flujoCamaraTelefono;
           await video.play();
@@ -861,10 +869,18 @@
         }
 
         try {
-          flujoCamaraIdentidad = await navigator.mediaDevices.getUserMedia({
-            video: { facingMode: { ideal: 'environment' } },
-            audio: false
-          });
+          try {
+            flujoCamaraIdentidad = await navigator.mediaDevices.getUserMedia({
+              video: { facingMode: { ideal: 'environment' } },
+              audio: false
+            });
+          } catch (error) {
+            if (error.name !== 'NotFoundError' && error.name !== 'DevicesNotFoundError') throw error;
+            flujoCamaraIdentidad = await navigator.mediaDevices.getUserMedia({
+              video: true,
+              audio: false
+            });
+          }
           const video = document.getElementById('camaraIdentidad');
           video.srcObject = flujoCamaraIdentidad;
           await video.play();
