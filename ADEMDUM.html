@@ -522,6 +522,8 @@
       let lectorCamaraTelefono = null;
       let bucleCamaraTelefono = null;
       let deteccionCamaraActiva = false;
+      let intervaloOcrTelefono = null;
+      let reconocimientoTelefonoEnCurso = false;
       let flujoCamaraIdentidad = null;
       let intervaloCamaraIdentidad = null;
       let deteccionIdentidadActiva = false;
@@ -592,7 +594,7 @@
       const extraerIMEI = (textos) => {
         const candidatos = textos.flatMap(texto => texto.match(/\b(?:\d[\s-]*){14}\d\b/g) || [])
           .map(candidato => candidato.replace(/\D/g, ''));
-        return candidatos.find(esIMEIValido) || '';
+        return candidatos.find(imei => /^\d{15}$/.test(imei)) || '';
       };
 
       const extraerSerie = (texto) => {
@@ -618,7 +620,7 @@
         const coincidenciaIMEI = limpio.match(/\d{15}/);
         const imeiDetectado = coincidenciaIMEI ? coincidenciaIMEI[0] : '';
 
-        if (/^\d{15}$/.test(imeiDetectado) && esIMEIValido(imeiDetectado)) {
+        if (/^\d{15}$/.test(imeiDetectado)) {
           fields.imei.value = imeiDetectado;
           fields.imei.dispatchEvent(new Event('input'));
         } else if (/^[A-Z0-9][A-Z0-9-]{5,19}$/i.test(limpio) && /[A-Z]/i.test(limpio) && !/^\d{15}$/.test(limpio)) {
@@ -627,7 +629,7 @@
         }
 
         const encontrados = [];
-        if (/^\d{15}$/.test(fields.imei.value) && esIMEIValido(fields.imei.value)) encontrados.push('IMEI');
+        if (/^\d{15}$/.test(fields.imei.value)) encontrados.push('IMEI');
         if (/^[A-Z0-9]{6,20}$/i.test(fields.serie.value) && /[A-Z]/i.test(fields.serie.value)) encontrados.push('serie');
 
         if (encontrados.length) {
@@ -641,6 +643,9 @@
         deteccionCamaraActiva = false;
         if (bucleCamaraTelefono) cancelAnimationFrame(bucleCamaraTelefono);
         bucleCamaraTelefono = null;
+        if (intervaloOcrTelefono) clearInterval(intervaloOcrTelefono);
+        intervaloOcrTelefono = null;
+        reconocimientoTelefonoEnCurso = false;
         if (lectorCamaraTelefono) {
           lectorCamaraTelefono.reset();
           lectorCamaraTelefono = null;
@@ -657,16 +662,30 @@
       const escanearConBarcodeDetector = async (video) => {
         if (!deteccionCamaraActiva) return;
         try {
-          const detector = new window.BarcodeDetector({
-            formats: ['code_128', 'code_39', 'ean_13', 'ean_8', 'itf', 'qr_code', 'datamatrix']
-          });
+          const formatosPreferidos = [
+            'code_128', 'code_39', 'code_93', 'codabar',
+            'ean_13', 'ean_8', 'itf', 'pdf417', 'qr_code', 'data_matrix'
+          ];
+          let formatos = formatosPreferidos;
+          if (typeof window.BarcodeDetector.getSupportedFormats === 'function') {
+            const compatibles = await window.BarcodeDetector.getSupportedFormats();
+            formatos = formatosPreferidos.filter(formato => compatibles.includes(formato));
+          }
+          if (!formatos.length) throw new Error('No hay formatos compatibles');
+
+          const detector = new window.BarcodeDetector({ formats: formatos });
+          let detectando = false;
           const revisarFrame = async () => {
             if (!deteccionCamaraActiva) return;
+            if (detectando) return;
+            detectando = true;
             try {
               const resultados = await detector.detect(video);
               resultados.forEach(resultado => detectarDatosCodigoEnVivo(resultado.rawValue));
             } catch (error) {
               console.error('Error al detectar código con la cámara:', error);
+            } finally {
+              detectando = false;
             }
             if (deteccionCamaraActiva) bucleCamaraTelefono = requestAnimationFrame(revisarFrame);
           };
@@ -680,7 +699,6 @@
       const escanearConZXing = async (video) => {
         if (typeof ZXing === 'undefined') {
           mostrarEstadoEscaneo('estadoTelefono', 'El navegador no admite detección de códigos en vivo.');
-          detenerCamaraTelefono();
           return;
         }
 
@@ -692,6 +710,42 @@
             console.error('Error al leer código con ZXing:', error);
           }
         });
+      };
+
+      const reconocerEtiquetaTelefonoEnVivo = async () => {
+        if (!deteccionCamaraActiva || reconocimientoTelefonoEnCurso) return;
+        if (typeof Tesseract === 'undefined') return;
+
+        const video = document.getElementById('camaraTelefono');
+        if (!video.videoWidth || !video.videoHeight) return;
+        reconocimientoTelefonoEnCurso = true;
+        try {
+          const canvas = document.createElement('canvas');
+          canvas.width = video.videoWidth;
+          canvas.height = video.videoHeight;
+          canvas.getContext('2d').drawImage(video, 0, 0, canvas.width, canvas.height);
+          const resultado = await Tesseract.recognize(canvas, 'eng');
+          if (!deteccionCamaraActiva) return;
+
+          const datos = extraerDatosTelefono(resultado.data.text, []);
+          if (datos.imei) {
+            fields.imei.value = datos.imei;
+            fields.imei.dispatchEvent(new Event('input'));
+          }
+          if (datos.serie) {
+            fields.serie.value = datos.serie;
+            fields.serie.dispatchEvent(new Event('input'));
+          }
+          if (datos.imei || datos.serie) {
+            const encontrados = [datos.imei && 'IMEI', datos.serie && 'serie'].filter(Boolean);
+            mostrarEstadoEscaneo('estadoTelefono', `Texto detectado: ${encontrados.join(' y ')}. Verifica los datos antes de imprimir.`);
+          }
+          if (datos.imei && datos.serie) detenerCamaraTelefono();
+        } catch (error) {
+          console.error('Error al reconocer la etiqueta en vivo:', error);
+        } finally {
+          reconocimientoTelefonoEnCurso = false;
+        }
       };
 
       const abrirCamaraTelefono = async () => {
@@ -726,8 +780,10 @@
 
           if (window.BarcodeDetector) {
             await escanearConBarcodeDetector(video);
-          } else {
-            await escanearConZXing(video);
+          }
+          await escanearConZXing(video);
+          if (typeof Tesseract !== 'undefined') {
+            intervaloOcrTelefono = setInterval(reconocerEtiquetaTelefonoEnVivo, 3500);
           }
         } catch (error) {
           console.error('No se pudo abrir la cámara:', error);
