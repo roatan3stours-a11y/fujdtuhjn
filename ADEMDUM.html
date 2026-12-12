@@ -695,6 +695,10 @@
       };
 
       const abrirCamaraTelefono = async () => {
+        if (!window.isSecureContext) {
+          mostrarEstadoEscaneo('estadoTelefono', 'La cámara está bloqueada: abre la página con HTTPS. GitHub Pages y localhost permiten el acceso.');
+          return;
+        }
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
           mostrarEstadoEscaneo('estadoTelefono', 'Esta cámara no está disponible en el navegador.');
           return;
@@ -720,7 +724,21 @@
         } catch (error) {
           console.error('No se pudo abrir la cámara:', error);
           detenerCamaraTelefono();
-          mostrarEstadoEscaneo('estadoTelefono', 'No se pudo activar la cámara. Permite el acceso y usa HTTPS o localhost.');
+          const mensajes = {
+            NotAllowedError: 'Permiso denegado. Permite el acceso a la cámara en el candado/configuración del navegador.',
+            PermissionDeniedError: 'Permiso denegado. Permite el acceso a la cámara en el navegador.',
+            NotFoundError: 'No se encontró una cámara disponible en este dispositivo.',
+            DevicesNotFoundError: 'No se encontró una cámara disponible en este dispositivo.',
+            NotReadableError: 'La cámara está siendo usada por otra aplicación o no está disponible.',
+            TrackStartError: 'El navegador no pudo iniciar la cámara.',
+            OverconstrainedError: 'La cámara no admite los ajustes solicitados.',
+            SecurityError: 'El navegador bloqueó la cámara por seguridad. Usa HTTPS.',
+            AbortError: 'La solicitud de cámara fue cancelada.'
+          };
+          mostrarEstadoEscaneo(
+            'estadoTelefono',
+            mensajes[error.name] || `No se pudo activar la cámara (${error.name || 'error'}). Usa HTTPS y permite el acceso.`
+          );
         }
       };
 
@@ -829,6 +847,10 @@
       };
 
       const abrirCamaraIdentidad = async () => {
+        if (!window.isSecureContext) {
+          mostrarEstadoEscaneo('estadoIdentidad', 'La cámara está bloqueada: abre la página con HTTPS. GitHub Pages y localhost permiten el acceso.');
+          return;
+        }
         if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
           mostrarEstadoEscaneo('estadoIdentidad', 'Esta cámara no está disponible en el navegador.');
           return;
@@ -853,7 +875,21 @@
         } catch (error) {
           console.error('No se pudo abrir la cámara:', error);
           detenerCamaraIdentidad();
-          mostrarEstadoEscaneo('estadoIdentidad', 'No se pudo activar la cámara. Permite el acceso y usa HTTPS o localhost.');
+          const mensajes = {
+            NotAllowedError: 'Permiso denegado. Permite el acceso a la cámara en el candado/configuración del navegador.',
+            PermissionDeniedError: 'Permiso denegado. Permite el acceso a la cámara en el navegador.',
+            NotFoundError: 'No se encontró una cámara disponible en este dispositivo.',
+            DevicesNotFoundError: 'No se encontró una cámara disponible en este dispositivo.',
+            NotReadableError: 'La cámara está siendo usada por otra aplicación o no está disponible.',
+            TrackStartError: 'El navegador no pudo iniciar la cámara.',
+            OverconstrainedError: 'La cámara no admite los ajustes solicitados.',
+            SecurityError: 'El navegador bloqueó la cámara por seguridad. Usa HTTPS.',
+            AbortError: 'La solicitud de cámara fue cancelada.'
+          };
+          mostrarEstadoEscaneo(
+            'estadoIdentidad',
+            mensajes[error.name] || `No se pudo activar la cámara (${error.name || 'error'}). Usa HTTPS y permite el acceso.`
+          );
         }
       };
 
