@@ -340,7 +340,6 @@
         <nav class="nav" aria-label="Navegación">
           <a href="index.html">&larr; <span>Menú principal</span></a>
           <a class="active" href="entregas.html">◆ <span>Control de entregas</span></a>
-          <a href="pendientes.html">☷ <span>Pendientes</span></a>
         </nav>
       </aside>
 
@@ -349,10 +348,11 @@
           <div>
             <div class="eyebrow">Centro administrativo</div>
             <h1>Control de entregas</h1>
-            <p id="summary-label">Información sincronizada desde Pendientes y realizados</p>
+            <p id="summary-label">Información administrada desde Control de entregas</p>
           </div>
           <div class="top-actions">
             <button class="button" id="refresh-button" type="button">Actualizar</button>
+            <button class="button" id="new-delivery-button" type="button">＋ Nueva entrega</button>
             <button class="button primary" id="export-button" type="button">Exportar CSV</button>
           </div>
         </header>
@@ -392,7 +392,7 @@
               <tbody id="delivery-rows"></tbody>
             </table>
           </div>
-          <div class="empty" id="empty-state" hidden><div><strong>No hay entregas para mostrar</strong><p>Los registros aparecerán desde el módulo de pendientes.</p></div></div>
+          <div class="empty" id="empty-state" hidden><div><strong>No hay entregas para mostrar</strong><p>Registra una nueva entrega para comenzar el control.</p></div></div>
         </section>
       </main>
     </div>
@@ -442,6 +442,99 @@
       </form>
     </dialog>
 
+    <dialog id="new-delivery-dialog" aria-labelledby="new-delivery-dialog-title">
+      <div class="dialog-header">
+        <div>
+          <h2 id="new-delivery-dialog-title">Registrar nueva entrega</h2>
+          <p>Agrega los datos básicos para comenzar el seguimiento.</p>
+        </div>
+        <button class="close" id="close-new-dialog" type="button" aria-label="Cerrar">&times;</button>
+      </div>
+      <form id="new-delivery-form">
+        <div class="dialog-body">
+          <div class="form-grid">
+            <div class="field full">
+              <label for="new-name">Nombre del cliente *</label>
+              <input id="new-name" type="text" maxlength="120" required />
+            </div>
+            <div class="field">
+              <label for="new-customer-id">ID del cliente *</label>
+              <input id="new-customer-id" type="text" maxlength="40" required />
+            </div>
+            <div class="field">
+              <label for="new-date">Fecha de entrega *</label>
+              <input id="new-date" type="date" required />
+            </div>
+            <div class="field full">
+              <label for="new-address">Dirección de entrega *</label>
+              <input id="new-address" type="text" maxlength="240" required />
+            </div>
+            <div class="field">
+              <label for="new-phone">Celular de quien recibe *</label>
+              <input id="new-phone" type="tel" maxlength="30" required />
+            </div>
+            <div class="field">
+              <label for="new-request">Enlace de solicitud</label>
+              <input id="new-request" type="url" maxlength="1000" placeholder="https://..." />
+            </div>
+          </div>
+        </div>
+        <div class="dialog-actions">
+          <button class="button" id="cancel-new-dialog" type="button">Cancelar</button>
+          <button class="button primary" type="submit">Registrar entrega</button>
+        </div>
+      </form>
+    </dialog>
+
+    <dialog id="print-dialog" aria-labelledby="print-dialog-title">
+      <div class="dialog-header">
+        <div>
+          <h2 id="print-dialog-title">Registrar impresión de entrega</h2>
+          <p id="print-dialog-subtitle"></p>
+        </div>
+        <button class="close" id="close-print-dialog" type="button" aria-label="Cerrar">&times;</button>
+      </div>
+      <form id="print-form">
+        <div class="dialog-body">
+          <div class="form-grid">
+            <div class="field">
+              <label for="print-status">Estado al imprimir *</label>
+              <select id="print-status" required>
+                <option value="pending">Pendiente</option>
+                <option value="realized">Realizada</option>
+                <option value="partial">Parcial</option>
+                <option value="cancelled">Cancelada</option>
+              </select>
+            </div>
+            <div class="field">
+              <label for="print-date">Fecha de impresión *</label>
+              <input id="print-date" type="date" required />
+            </div>
+            <div class="field">
+              <label for="delivered-by">Entrega realizada por *</label>
+              <input id="delivered-by" type="text" maxlength="120" required />
+            </div>
+            <div class="field">
+              <label for="received-by">Recibido por *</label>
+              <input id="received-by" type="text" maxlength="120" required />
+            </div>
+            <div class="field full">
+              <label for="print-comment">Comentario de la impresión</label>
+              <textarea id="print-comment" maxlength="1000" placeholder="Observaciones, pendientes, faltantes o motivo del estado..."></textarea>
+            </div>
+          </div>
+          <div class="field full" id="print-history-field" hidden>
+            <label>Historial de impresiones</label>
+            <div class="timeline" id="print-history"></div>
+          </div>
+        </div>
+        <div class="dialog-actions">
+          <button class="button" id="cancel-print-dialog" type="button">Cancelar</button>
+          <button class="button primary" type="submit">Guardar e imprimir</button>
+        </div>
+      </form>
+    </dialog>
+
     <script>
       const DB_NAME = "comercial-insular-seguimiento";
       const DB_VERSION = 1;
@@ -456,10 +549,15 @@
       let database;
       let deliveries = [];
       let editingRecord = null;
+      let printingRecord = null;
       let statusFilter = "todos";
 
       const dialog = document.getElementById("delivery-dialog");
       const form = document.getElementById("delivery-form");
+      const newDialog = document.getElementById("new-delivery-dialog");
+      const newForm = document.getElementById("new-delivery-form");
+      const printDialog = document.getElementById("print-dialog");
+      const printForm = document.getElementById("print-form");
       const searchInput = document.getElementById("search");
       const errorNotice = document.getElementById("error-notice");
 
@@ -556,6 +654,7 @@
               <div class="actions">
                 ${record.requestUrl ? `<a class="icon-button" href="${escapeText(record.requestUrl)}" target="_blank" rel="noopener noreferrer">Solicitud</a>` : ""}
                 <button class="icon-button" type="button" data-action="update" data-id="${escapeText(record.id)}">Actualizar</button>
+                <button class="icon-button" type="button" data-action="print" data-id="${escapeText(record.id)}">Imprimir</button>
               </div>
             </td>`;
           rows.append(row);
@@ -564,7 +663,7 @@
         document.getElementById("table-wrap").hidden = visible.length === 0;
         document.getElementById("empty-state").hidden = visible.length !== 0;
         document.getElementById("summary-label").textContent =
-          `${deliveries.length} entrega${deliveries.length === 1 ? "" : "s"} cargada${deliveries.length === 1 ? "" : "s"} desde Pendientes`;
+          `${deliveries.length} entrega${deliveries.length === 1 ? "" : "s"} registrada${deliveries.length === 1 ? "" : "s"} en el control administrativo`;
       }
 
       async function refreshRecords() {
@@ -608,6 +707,104 @@
         dialog.showModal();
       }
 
+      function today() {
+        const now = new Date();
+        return new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
+      }
+
+      function openNewDelivery() {
+        newForm.reset();
+        document.getElementById("new-date").value = today();
+        newDialog.showModal();
+        document.getElementById("new-name").focus();
+      }
+
+      function openPrint(record) {
+        printingRecord = record;
+        document.getElementById("print-dialog-subtitle").textContent =
+          `${record.name} · ID ${record.customerId || "—"}`;
+        document.getElementById("print-status").value = normalizedStatus(record);
+        document.getElementById("print-date").value = today();
+        document.getElementById("delivered-by").value = record.lastPrint?.deliveredBy || "";
+        document.getElementById("received-by").value = record.lastPrint?.receivedBy || "";
+        document.getElementById("print-comment").value = "";
+
+        const history = Array.isArray(record.printHistory) ? record.printHistory : [];
+        const historyField = document.getElementById("print-history-field");
+        historyField.hidden = history.length === 0;
+        const timeline = document.getElementById("print-history");
+        timeline.replaceChildren();
+        [...history].reverse().forEach((entry) => {
+          const item = document.createElement("div");
+          item.className = "timeline-item";
+          item.textContent = entry.comment || `Entrega impresa en estado ${statusLabels[entry.status] || entry.status}`;
+          const meta = document.createElement("span");
+          meta.textContent =
+            `${formatDate(entry.printDate)} · ${entry.deliveredBy || "—"} → ${entry.receivedBy || "—"}`;
+          item.append(meta);
+          timeline.append(item);
+        });
+        printDialog.showModal();
+      }
+
+      function printDelivery(record, printData) {
+        const printWindow = window.open("", "_blank", "width=980,height=760");
+        if (!printWindow) {
+          showError("El navegador bloqueó la ventana de impresión.");
+          return;
+        }
+        const status = statusLabels[printData.status] || "Pendiente";
+        printWindow.document.write(`<!doctype html>
+          <html lang="es">
+          <head>
+            <meta charset="UTF-8" />
+            <title>Información de entrega - ${escapeText(record.name)}</title>
+            <style>
+              * { box-sizing: border-box; }
+              body { margin: 0; padding: 32px; color: #172033; font-family: Arial, sans-serif; }
+              .sheet { max-width: 900px; margin: 0 auto; }
+              .header { display: flex; justify-content: space-between; align-items: center; border-bottom: 2px solid #172033; padding-bottom: 14px; }
+              .brand { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 1px; color: #3157d5; }
+              h1 { margin: 4px 0 0; font-size: 24px; }
+              .status { padding: 8px 12px; border: 1px solid #172033; border-radius: 999px; font-size: 12px; font-weight: 800; }
+              .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin: 22px 0; }
+              .field { min-height: 62px; padding: 10px; border: 1px solid #dfe4ec; border-radius: 8px; }
+              .field.full { grid-column: 1 / -1; }
+              .label { display: block; margin-bottom: 5px; color: #697386; font-size: 10px; font-weight: 800; text-transform: uppercase; }
+              .value { font-size: 13px; line-height: 1.35; }
+              .comment { min-height: 72px; }
+              .signatures { display: grid; grid-template-columns: 1fr 1fr; gap: 40px; margin-top: 60px; }
+              .signature { padding-top: 8px; border-top: 1px solid #172033; text-align: center; font-size: 11px; }
+              .footer { margin-top: 24px; color: #697386; font-size: 10px; text-align: right; }
+              @media print { body { padding: 10mm; } }
+            </style>
+          </head>
+          <body>
+            <main class="sheet">
+              <header class="header">
+                <div><div class="brand">Comercial Insular</div><h1>Información de entrega</h1></div>
+                <div class="status">${escapeText(status)}</div>
+              </header>
+              <div class="grid">
+                <div class="field"><span class="label">Cliente</span><div class="value">${escapeText(record.name)}</div></div>
+                <div class="field"><span class="label">ID del cliente</span><div class="value">${escapeText(record.customerId || "—")}</div></div>
+                <div class="field full"><span class="label">Dirección de entrega</span><div class="value">${escapeText(record.receiverAddress || "—")}</div></div>
+                <div class="field"><span class="label">Celular de quien recibe</span><div class="value">${escapeText(record.receiverPhone || "—")}</div></div>
+                <div class="field"><span class="label">Fecha de impresión</span><div class="value">${escapeText(formatDate(printData.printDate))}</div></div>
+                <div class="field full comment"><span class="label">Comentario de actualización</span><div class="value">${escapeText(printData.comment || "—")}</div></div>
+              </div>
+              <div class="signatures">
+                <div class="signature"><strong>${escapeText(printData.deliveredBy)}</strong><br />Entrega realizada por</div>
+                <div class="signature"><strong>${escapeText(printData.receivedBy)}</strong><br />Recibido por / firma</div>
+              </div>
+              <div class="footer">Registro administrativo impreso el ${escapeText(new Date().toLocaleString("es-HN"))}</div>
+            </main>
+            ${"<scr" + "ipt>"}window.onload = () => { window.print(); };${"<" + "/scr" + "ipt>"}
+          </body>
+          </html>`);
+        printWindow.document.close();
+      }
+
       function exportCSV() {
         const headers = ["Cliente", "ID cliente", "Dirección", "Celular recibe", "Fecha", "Estado", "Solicitud", "Última actualización"];
         const rows = deliveries.map((record) => {
@@ -646,15 +843,94 @@
       });
       searchInput.addEventListener("input", render);
       document.getElementById("refresh-button").addEventListener("click", refreshRecords);
+      document.getElementById("new-delivery-button").addEventListener("click", openNewDelivery);
       document.getElementById("export-button").addEventListener("click", exportCSV);
       document.getElementById("close-dialog").addEventListener("click", () => dialog.close());
       document.getElementById("cancel-dialog").addEventListener("click", () => dialog.close());
+      document.getElementById("close-new-dialog").addEventListener("click", () => newDialog.close());
+      document.getElementById("cancel-new-dialog").addEventListener("click", () => newDialog.close());
+      document.getElementById("close-print-dialog").addEventListener("click", () => printDialog.close());
+      document.getElementById("cancel-print-dialog").addEventListener("click", () => printDialog.close());
 
       document.getElementById("delivery-rows").addEventListener("click", (event) => {
-        const button = event.target.closest("button[data-action='update']");
+        const button = event.target.closest("button[data-action]");
         if (!button) return;
         const record = deliveries.find((item) => item.id === button.dataset.id);
-        if (record) openUpdate(record);
+        if (!record) return;
+        if (button.dataset.action === "update") openUpdate(record);
+        if (button.dataset.action === "print") openPrint(record);
+      });
+
+      newForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!newForm.reportValidity()) return;
+        const now = Date.now();
+        const record = {
+          id: crypto.randomUUID(),
+          type: "entrega",
+          name: document.getElementById("new-name").value.trim(),
+          customerId: document.getElementById("new-customer-id").value.trim(),
+          date: document.getElementById("new-date").value,
+          receiverAddress: document.getElementById("new-address").value.trim(),
+          receiverPhone: document.getElementById("new-phone").value.trim(),
+          requestUrl: document.getElementById("new-request").value.trim(),
+          attachments: [],
+          completed: false,
+          completedDate: "",
+          deliveryStatus: "pending",
+          deliveryUpdates: [],
+          printHistory: [],
+          createdAt: now,
+          updatedAt: now,
+        };
+        try {
+          await saveRecord(record);
+          newDialog.close();
+          await refreshRecords();
+        } catch (error) {
+          showError(error.message || "No se pudo registrar la entrega.");
+        }
+      });
+
+      printForm.addEventListener("submit", async (event) => {
+        event.preventDefault();
+        if (!printingRecord || !printForm.reportValidity()) return;
+        const printData = {
+          status: document.getElementById("print-status").value,
+          printDate: document.getElementById("print-date").value,
+          deliveredBy: document.getElementById("delivered-by").value.trim(),
+          receivedBy: document.getElementById("received-by").value.trim(),
+          comment: document.getElementById("print-comment").value.trim(),
+          createdAt: Date.now(),
+        };
+        const history = Array.isArray(printingRecord.printHistory) ? [...printingRecord.printHistory] : [];
+        history.push(printData);
+        const updated = {
+          ...printingRecord,
+          deliveryStatus: printData.status,
+          completed: printData.status === "realized",
+          completedDate: printData.status === "realized"
+            ? (printingRecord.completedDate || printData.printDate)
+            : "",
+          printHistory: history,
+          lastPrint: printData,
+          deliveryUpdates: printData.comment
+            ? [...(Array.isArray(printingRecord.deliveryUpdates) ? printingRecord.deliveryUpdates : []), {
+                status: printData.status,
+                comment: printData.comment,
+                createdAt: printData.createdAt,
+              }]
+            : (printingRecord.deliveryUpdates || []),
+          updatedAt: printData.createdAt,
+        };
+        try {
+          await saveRecord(updated);
+          printDialog.close();
+          await refreshRecords();
+          printDelivery(updated, printData);
+        } catch (error) {
+          showError(error.message || "No se pudo registrar la impresión.");
+        }
       });
 
       form.addEventListener("submit", async (event) => {
