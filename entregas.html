@@ -473,10 +473,6 @@
               <label for="new-phone">Celular de quien recibe *</label>
               <input id="new-phone" type="tel" maxlength="30" required />
             </div>
-            <div class="field">
-              <label for="new-request">Enlace de solicitud</label>
-              <input id="new-request" type="url" maxlength="1000" placeholder="https://..." />
-            </div>
           </div>
         </div>
         <div class="dialog-actions">
@@ -652,7 +648,6 @@
             <td><span class="status ${status}">${statusLabels[status]}</span></td>
             <td>
               <div class="actions">
-                ${record.requestUrl ? `<a class="icon-button" href="${escapeText(record.requestUrl)}" target="_blank" rel="noopener noreferrer">Solicitud</a>` : ""}
                 <button class="icon-button" type="button" data-action="update" data-id="${escapeText(record.id)}">Actualizar</button>
                 <button class="icon-button" type="button" data-action="print" data-id="${escapeText(record.id)}">Imprimir</button>
               </div>
@@ -806,7 +801,7 @@
       }
 
       function exportCSV() {
-        const headers = ["Cliente", "ID cliente", "Dirección", "Celular recibe", "Fecha", "Estado", "Solicitud", "Última actualización"];
+        const headers = ["Cliente", "ID cliente", "Dirección", "Celular recibe", "Fecha", "Estado", "Última actualización"];
         const rows = deliveries.map((record) => {
           const status = normalizedStatus(record);
           const updates = Array.isArray(record.deliveryUpdates) ? record.deliveryUpdates : [];
@@ -818,7 +813,6 @@
             record.receiverPhone || "",
             record.completedDate || record.date || "",
             statusLabels[status],
-            record.requestUrl || "",
             lastUpdate?.comment || "",
           ];
         });
@@ -873,7 +867,6 @@
           date: document.getElementById("new-date").value,
           receiverAddress: document.getElementById("new-address").value.trim(),
           receiverPhone: document.getElementById("new-phone").value.trim(),
-          requestUrl: document.getElementById("new-request").value.trim(),
           attachments: [],
           completed: false,
           completedDate: "",
