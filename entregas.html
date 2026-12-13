@@ -829,12 +829,12 @@
         titleGroup.append(brand, title);
         const status = document.createElement("span");
         status.className = "print-status";
-        status.textContent = statusLabels[printData.status] || "Pendiente";
+        status.textContent = "Pendiente";
         heading.append(titleGroup, status);
 
         const meta = document.createElement("p");
         meta.className = "print-meta";
-        meta.textContent = `Fecha de seguimiento: ${formatDate(record.date)} · Impreso: ${formatDate(printData.printDate)}`;
+        meta.textContent = `Fecha de seguimiento: ${new Date(`${record.date}T12:00:00`).toLocaleDateString("es-HN")} · Impreso: ${new Date(`${printData.printDate}T12:00:00`).toLocaleDateString("es-HN")}`;
 
         const grid = document.createElement("div");
         grid.className = "print-grid";
@@ -854,14 +854,10 @@
         addField("ID del cliente", record.customerId);
         addField("Celular de quien recibe", record.receiverPhone);
         addField("Dirección de entrega", record.receiverAddress, true);
-        addField("Comentario de actualización", printData.comment, true);
 
         const signatures = document.createElement("div");
         signatures.className = "print-signatures";
-        [
-          `${printData.deliveredBy || ""} · Entrega realizada por`,
-          `${printData.receivedBy || ""} · Recibido por / firma`,
-        ].forEach((label) => {
+        ["Entrega realizada por", "Recibido por / firma"].forEach((label) => {
           const signature = document.createElement("div");
           signature.className = "print-signature";
           signature.textContent = label;
