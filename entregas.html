@@ -636,55 +636,6 @@
       </form>
     </dialog>
 
-    <dialog id="print-dialog" aria-labelledby="print-dialog-title">
-      <div class="dialog-header">
-        <div>
-          <h2 id="print-dialog-title">Registrar impresión de entrega</h2>
-          <p id="print-dialog-subtitle"></p>
-        </div>
-        <button class="close" id="close-print-dialog" type="button" aria-label="Cerrar">&times;</button>
-      </div>
-      <form id="print-form">
-        <div class="dialog-body">
-          <div class="form-grid">
-            <div class="field">
-              <label for="print-status">Estado al imprimir *</label>
-              <select id="print-status" required>
-                <option value="pending">Pendiente</option>
-                <option value="realized">Realizada</option>
-                <option value="partial">Parcial</option>
-                <option value="cancelled">Cancelada</option>
-              </select>
-            </div>
-            <div class="field">
-              <label for="print-date">Fecha de impresión *</label>
-              <input id="print-date" type="date" required />
-            </div>
-            <div class="field">
-              <label for="delivered-by">Entrega realizada por *</label>
-              <input id="delivered-by" type="text" maxlength="120" required />
-            </div>
-            <div class="field">
-              <label for="received-by">Recibido por *</label>
-              <input id="received-by" type="text" maxlength="120" required />
-            </div>
-            <div class="field full">
-              <label for="print-comment">Comentario de la impresión</label>
-              <textarea id="print-comment" maxlength="1000" placeholder="Observaciones, pendientes, faltantes o motivo del estado..."></textarea>
-            </div>
-          </div>
-          <div class="field full" id="print-history-field" hidden>
-            <label>Historial de impresiones</label>
-            <div class="timeline" id="print-history"></div>
-          </div>
-        </div>
-        <div class="dialog-actions">
-          <button class="button" id="cancel-print-dialog" type="button">Cancelar</button>
-          <button class="button primary" type="submit">Guardar e imprimir</button>
-        </div>
-      </form>
-    </dialog>
-
     <script>
       const DB_NAME = "comercial-insular-seguimiento";
       const DB_VERSION = 1;
@@ -699,15 +650,12 @@
       let database;
       let deliveries = [];
       let editingRecord = null;
-      let printingRecord = null;
       let statusFilter = "todos";
 
       const dialog = document.getElementById("delivery-dialog");
       const form = document.getElementById("delivery-form");
       const newDialog = document.getElementById("new-delivery-dialog");
       const newForm = document.getElementById("new-delivery-form");
-      const printDialog = document.getElementById("print-dialog");
-      const printForm = document.getElementById("print-form");
       const searchInput = document.getElementById("search");
       const errorNotice = document.getElementById("error-notice");
 
@@ -866,34 +814,6 @@
         document.getElementById("new-date").value = today();
         newDialog.showModal();
         document.getElementById("new-name").focus();
-      }
-
-      function openPrint(record) {
-        printingRecord = record;
-        document.getElementById("print-dialog-subtitle").textContent =
-          `${record.name} · ID ${record.customerId || "—"}`;
-        document.getElementById("print-status").value = normalizedStatus(record);
-        document.getElementById("print-date").value = today();
-        document.getElementById("delivered-by").value = record.lastPrint?.deliveredBy || "";
-        document.getElementById("received-by").value = record.lastPrint?.receivedBy || "";
-        document.getElementById("print-comment").value = "";
-
-        const history = Array.isArray(record.printHistory) ? record.printHistory : [];
-        const historyField = document.getElementById("print-history-field");
-        historyField.hidden = history.length === 0;
-        const timeline = document.getElementById("print-history");
-        timeline.replaceChildren();
-        [...history].reverse().forEach((entry) => {
-          const item = document.createElement("div");
-          item.className = "timeline-item";
-          item.textContent = entry.comment || `Entrega impresa en estado ${statusLabels[entry.status] || entry.status}`;
-          const meta = document.createElement("span");
-          meta.textContent =
-            `${formatDate(entry.printDate)} · ${entry.deliveredBy || "—"} → ${entry.receivedBy || "—"}`;
-          item.append(meta);
-          timeline.append(item);
-        });
-        printDialog.showModal();
       }
 
       function printDelivery(record, printData) {
@@ -1086,16 +1006,21 @@
       document.getElementById("cancel-dialog").addEventListener("click", () => dialog.close());
       document.getElementById("close-new-dialog").addEventListener("click", () => newDialog.close());
       document.getElementById("cancel-new-dialog").addEventListener("click", () => newDialog.close());
-      document.getElementById("close-print-dialog").addEventListener("click", () => printDialog.close());
-      document.getElementById("cancel-print-dialog").addEventListener("click", () => printDialog.close());
-
       document.getElementById("delivery-rows").addEventListener("click", (event) => {
         const button = event.target.closest("button[data-action]");
         if (!button) return;
         const record = deliveries.find((item) => item.id === button.dataset.id);
         if (!record) return;
         if (button.dataset.action === "update") openUpdate(record);
-        if (button.dataset.action === "print") openPrint(record);
+        if (button.dataset.action === "print") {
+          printDelivery(record, {
+            status: normalizedStatus(record),
+            printDate: today(),
+            deliveredBy: "",
+            receivedBy: "",
+            comment: "",
+          });
+        }
       });
 
       newForm.addEventListener("submit", async (event) => {
@@ -1125,47 +1050,6 @@
           await refreshRecords();
         } catch (error) {
           showError(error.message || "No se pudo registrar la entrega.");
-        }
-      });
-
-      printForm.addEventListener("submit", async (event) => {
-        event.preventDefault();
-        if (!printingRecord || !printForm.reportValidity()) return;
-        const printData = {
-          status: document.getElementById("print-status").value,
-          printDate: document.getElementById("print-date").value,
-          deliveredBy: document.getElementById("delivered-by").value.trim(),
-          receivedBy: document.getElementById("received-by").value.trim(),
-          comment: document.getElementById("print-comment").value.trim(),
-          createdAt: Date.now(),
-        };
-        const history = Array.isArray(printingRecord.printHistory) ? [...printingRecord.printHistory] : [];
-        history.push(printData);
-        const updated = {
-          ...printingRecord,
-          deliveryStatus: printData.status,
-          completed: printData.status === "realized",
-          completedDate: printData.status === "realized"
-            ? (printingRecord.completedDate || printData.printDate)
-            : "",
-          printHistory: history,
-          lastPrint: printData,
-          deliveryUpdates: printData.comment
-            ? [...(Array.isArray(printingRecord.deliveryUpdates) ? printingRecord.deliveryUpdates : []), {
-                status: printData.status,
-                comment: printData.comment,
-                createdAt: printData.createdAt,
-              }]
-            : (printingRecord.deliveryUpdates || []),
-          updatedAt: printData.createdAt,
-        };
-        try {
-          await saveRecord(updated);
-          printDialog.close();
-          await refreshRecords();
-          printDelivery(updated, printData);
-        } catch (error) {
-          showError(error.message || "No se pudo registrar la impresión.");
         }
       });
 
