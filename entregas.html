@@ -180,7 +180,7 @@
       .search:focus { border-color: #8fa3ea; box-shadow: 0 0 0 3px rgba(49,87,213,.10); }
 
       .table-wrap { overflow-x: auto; }
-      table { width: 100%; border-collapse: collapse; min-width: 950px; }
+      table { width: 100%; border-collapse: collapse; min-width: 1180px; }
       th {
         padding: 11px 14px;
         border-bottom: 1px solid var(--line);
@@ -201,6 +201,8 @@
       .customer { display: block; max-width: 170px; font-size: 13px; font-weight: 800; }
       .meta { display: block; margin-top: 4px; color: var(--muted); font-size: 11px; }
       .address { max-width: 230px; line-height: 1.35; }
+      .article { max-width: 180px; line-height: 1.35; }
+      .comment { max-width: 220px; line-height: 1.35; color: var(--muted); }
       .status {
         display: inline-flex;
         align-items: center;
@@ -526,7 +528,7 @@
               <button class="filter" type="button" data-status="partial">Parciales</button>
               <button class="filter" type="button" data-status="cancelled">Canceladas</button>
             </div>
-            <input class="search" id="search" type="search" placeholder="Buscar cliente, ID o dirección" />
+            <input class="search" id="search" type="search" placeholder="Buscar cliente, artículo, comentario o dirección" />
           </div>
           <div class="notice" id="error-notice" role="alert"></div>
           <div class="table-wrap" id="table-wrap">
@@ -534,10 +536,12 @@
               <thead>
                 <tr>
                   <th>Cliente</th>
+                  <th>Artículo</th>
                   <th>Dirección</th>
                   <th>Recibe</th>
                   <th>Fecha</th>
                   <th>Estado</th>
+                  <th>Comentario</th>
                   <th>Acciones</th>
                 </tr>
               </thead>
@@ -578,6 +582,10 @@
             <div class="field">
               <label for="receiver-phone">Celular de quien recibe</label>
               <input id="receiver-phone" type="tel" maxlength="30" />
+            </div>
+            <div class="field full">
+              <label for="delivery-article">Artículo</label>
+              <input id="delivery-article" type="text" maxlength="180" />
             </div>
             <div class="field full">
               <label for="update-comment">Comentario de actualización</label>
@@ -626,6 +634,14 @@
             <div class="field">
               <label for="new-phone">Celular de quien recibe *</label>
               <input id="new-phone" type="tel" maxlength="30" required />
+            </div>
+            <div class="field full">
+              <label for="new-article">Artículo</label>
+              <input id="new-article" type="text" maxlength="180" />
+            </div>
+            <div class="field full">
+              <label for="new-comment">Comentario inicial</label>
+              <textarea id="new-comment" maxlength="1000" placeholder="Agrega detalles o notas sobre la entrega..."></textarea>
             </div>
           </div>
         </div>
@@ -736,7 +752,9 @@
           .filter((record) => statusFilter === "todos" || normalizedStatus(record) === statusFilter)
           .filter((record) => {
             if (!query) return true;
-            return [record.name, record.customerId, record.receiverAddress, record.receiverPhone]
+            const updates = Array.isArray(record.deliveryUpdates) ? record.deliveryUpdates : [];
+            const latestComment = updates.at(-1)?.comment || "";
+            return [record.name, record.customerId, record.article, record.receiverAddress, record.receiverPhone, latestComment]
               .some((value) => String(value || "").toLocaleLowerCase("es").includes(query));
           })
           .sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
@@ -751,18 +769,22 @@
         rows.replaceChildren();
         visible.forEach((record) => {
           const status = normalizedStatus(record);
+          const updates = Array.isArray(record.deliveryUpdates) ? record.deliveryUpdates : [];
+          const latestComment = updates.at(-1)?.comment || "";
           const row = document.createElement("tr");
           row.innerHTML = `
             <td>
               <span class="customer">${escapeText(record.name)}</span>
               <span class="meta">ID ${escapeText(record.customerId || "—")}</span>
             </td>
+            <td><div class="article">${escapeText(record.article || "—")}</div></td>
             <td><div class="address">${escapeText(record.receiverAddress || "—")}</div></td>
             <td>
               <span>${escapeText(record.receiverPhone || "—")}</span>
             </td>
             <td>${formatDate(record.completedDate || record.date)}</td>
             <td><span class="status ${status}">${statusLabels[status]}</span></td>
+            <td><div class="comment">${escapeText(latestComment || "—")}</div></td>
             <td>
               <div class="actions">
                 <button class="icon-button" type="button" data-action="update" data-id="${escapeText(record.id)}">Actualizar</button>
@@ -800,6 +822,7 @@
         document.getElementById("delivery-status").value = normalizedStatus(record);
         document.getElementById("delivery-address").value = record.receiverAddress || "";
         document.getElementById("receiver-phone").value = record.receiverPhone || "";
+        document.getElementById("delivery-article").value = record.article || "";
         document.getElementById("update-comment").value = "";
 
         const history = Array.isArray(record.deliveryUpdates) ? record.deliveryUpdates : [];
@@ -867,6 +890,7 @@
         };
         addField("Nombre del cliente", record.name);
         addField("ID del cliente", record.customerId);
+        addField("Artículo", record.article);
         addField("Celular de quien recibe", record.receiverPhone);
         addField("Dirección de entrega", record.receiverAddress, true);
 
@@ -980,7 +1004,7 @@
       }
 
       function exportCSV() {
-        const headers = ["Cliente", "ID cliente", "Dirección", "Celular recibe", "Fecha", "Estado", "Última actualización"];
+        const headers = ["Cliente", "ID cliente", "Artículo", "Dirección", "Celular recibe", "Fecha", "Estado", "Comentario"];
         const rows = deliveries.map((record) => {
           const status = normalizedStatus(record);
           const updates = Array.isArray(record.deliveryUpdates) ? record.deliveryUpdates : [];
@@ -988,6 +1012,7 @@
           return [
             record.name || "",
             record.customerId || "",
+            record.article || "",
             record.receiverAddress || "",
             record.receiverPhone || "",
             record.completedDate || record.date || "",
@@ -1048,6 +1073,7 @@
           type: "entrega",
           name: document.getElementById("new-name").value.trim(),
           customerId: document.getElementById("new-customer-id").value.trim(),
+          article: document.getElementById("new-article").value.trim(),
           date: document.getElementById("new-date").value,
           receiverAddress: document.getElementById("new-address").value.trim(),
           receiverPhone: document.getElementById("new-phone").value.trim(),
@@ -1055,7 +1081,9 @@
           completed: false,
           completedDate: "",
           deliveryStatus: "pending",
-          deliveryUpdates: [],
+          deliveryUpdates: document.getElementById("new-comment").value.trim()
+            ? [{ status: "pending", comment: document.getElementById("new-comment").value.trim(), createdAt: now }]
+            : [],
           printHistory: [],
           createdAt: now,
           updatedAt: now,
@@ -1080,6 +1108,7 @@
         const updated = {
           ...editingRecord,
           deliveryStatus: status,
+          article: document.getElementById("delivery-article").value.trim(),
           receiverAddress: document.getElementById("delivery-address").value.trim(),
           receiverPhone: document.getElementById("receiver-phone").value.trim(),
           deliveryUpdates: updates,

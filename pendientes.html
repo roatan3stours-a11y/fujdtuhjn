@@ -1058,7 +1058,7 @@
             <label for="record-credit-phone">Teléfono</label>
             <input id="record-credit-phone" name="creditPhone" type="tel" maxlength="30" autocomplete="tel" />
           </div>
-          <div class="field" id="credit-article-field" hidden>
+          <div class="field" id="article-field" hidden>
             <label for="record-credit-article">Artículo</label>
             <input id="record-credit-article" name="article" type="text" maxlength="180" />
           </div>
@@ -1570,7 +1570,7 @@
         document.getElementById("receiver-address-field").hidden = !isDelivery;
         document.getElementById("receiver-phone-field").hidden = !isDelivery;
         document.getElementById("credit-phone-field").hidden = !isCredit;
-        document.getElementById("credit-article-field").hidden = !isCredit;
+        document.getElementById("article-field").hidden = !isCredit && !isDelivery;
         document.getElementById("record-receiver-address").required = isDelivery;
         document.getElementById("record-receiver-phone").required = isDelivery;
         document.getElementById("files-field").hidden = typeSelect.value !== "credito";
@@ -1693,7 +1693,9 @@
           receiverAddress: typeSelect.value === "entrega" ? document.getElementById("record-receiver-address").value.trim() : "",
           receiverPhone: typeSelect.value === "entrega" ? document.getElementById("record-receiver-phone").value.trim() : "",
           creditPhone: typeSelect.value === "credito" ? document.getElementById("record-credit-phone").value.trim() : "",
-          article: typeSelect.value === "credito" ? document.getElementById("record-credit-article").value.trim() : "",
+          article: typeSelect.value === "credito" || typeSelect.value === "entrega"
+            ? document.getElementById("record-credit-article").value.trim()
+            : "",
           date: document.getElementById("record-date").value,
           attachments: typeSelect.value === "credito" ? [...keptAttachments, ...newAttachments] : [],
           completed: editingRecord ? editingRecord.completed : false,
