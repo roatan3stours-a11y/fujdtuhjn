@@ -1293,6 +1293,7 @@
       function abrirAppUrl(url, addHistory) {
         const appUrl = new URL(url, window.location.href);
         appUrl.searchParams.set("sucursal", obtenerSucursal());
+        appUrl.searchParams.set("v", "20261214-1");
         urlActual = appUrl.href;
         appAbierta = true;
         frame.src = urlActual;
