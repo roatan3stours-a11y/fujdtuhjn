@@ -338,17 +338,21 @@
 
       /* Navegación interna vía iframe */
       #app-frame {
-        display: none;
         position: fixed;
-        inset: 0;
-        width: 100%;
-        max-width: 100%;
-        height: 100dvh;
+        top: 0;
+        right: 0;
+        bottom: 0;
+        left: 248px;
+        display: block;
+        width: calc(100vw - 248px);
+        min-width: 0;
+        max-width: none;
         height: 100vh;
+        min-height: 100vh;
         border: 0;
         margin: 0;
         padding: 0;
-        z-index: 100;
+        z-index: 5;
         background: #fff;
         overflow: auto;
         overscroll-behavior: contain;
@@ -385,7 +389,7 @@
       }
 
       #btn-back {
-        display: none;
+        display: none !important;
         position: fixed;
         top: 14px;
         left: 14px;
@@ -454,167 +458,712 @@
           padding: 16px;
         }
       }
+
+      /* Dashboard navigation */
+      body::before,
+      body::after {
+        display: none;
+      }
+
+      body {
+        display: block;
+        background: #f6f7f9;
+        color: #18181b;
+      }
+
+      #menu-view {
+        min-height: 100vh;
+        align-items: stretch;
+        background: #f6f7f9;
+      }
+
+      .dashboard-sidebar {
+        position: fixed;
+        inset: 0 auto 0 0;
+        z-index: 20;
+        width: 248px;
+        display: flex;
+        flex-direction: column;
+        border-right: 1px solid #e4e4e7;
+        background: #fff;
+        padding: 18px 14px;
+        transition: transform 0.2s ease;
+      }
+
+      .sidebar-toggle {
+        position: fixed;
+        top: 12px;
+        left: 260px;
+        z-index: 9999;
+        width: 44px;
+        height: 44px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid #087e70;
+        border-radius: 10px;
+        background: #087e70;
+        color: #fff;
+        box-shadow: 0 6px 18px rgba(8, 126, 112, 0.28);
+        font: 700 24px/1 "DM Sans", "Segoe UI", sans-serif;
+        cursor: pointer;
+        transition: left 0.2s ease, background 0.15s ease;
+        visibility: visible;
+        opacity: 1;
+      }
+
+      .sidebar-toggle:hover {
+        background: #06685e;
+      }
+
+      body.sidebar-collapsed .dashboard-sidebar {
+        transform: translateX(-100%);
+      }
+
+      body.sidebar-collapsed .sidebar-toggle {
+        left: 12px;
+      }
+
+      body.sidebar-collapsed #app-frame {
+        left: 0;
+        width: 100vw;
+      }
+
+      .sidebar-brand {
+        display: flex;
+        align-items: center;
+        min-height: 54px;
+        gap: 11px;
+        padding: 4px 8px 18px;
+        border-bottom: 1px solid #f0f0f2;
+      }
+
+      .sidebar-brand img {
+        width: 42px;
+        height: 42px;
+        object-fit: contain;
+        border-radius: 10px;
+      }
+
+      .sidebar-brand-copy {
+        min-width: 0;
+      }
+
+      .sidebar-brand-copy strong,
+      .sidebar-brand-copy span {
+        display: block;
+        overflow: hidden;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .sidebar-brand-copy strong {
+        font-size: 13px;
+        letter-spacing: -0.01em;
+      }
+
+      .sidebar-brand-copy span {
+        margin-top: 3px;
+        color: #71717a;
+        font-size: 11px;
+      }
+
+      .sidebar-nav {
+        display: flex;
+        flex-direction: column;
+        gap: 3px;
+        margin-top: 18px;
+        min-height: 0;
+        overflow-y: auto;
+        padding-bottom: 10px;
+      }
+
+      .nav-label {
+        padding: 8px 10px 6px;
+        color: #a1a1aa;
+        font-size: 10px;
+        font-weight: 700;
+        letter-spacing: 0.08em;
+        text-transform: uppercase;
+      }
+
+      .nav-filter {
+        width: 100%;
+        height: 40px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        border: 0;
+        border-radius: 7px;
+        background: transparent;
+        color: #52525b;
+        padding: 0 10px;
+        font: inherit;
+        font-size: 13px;
+        font-weight: 600;
+        text-align: left;
+        cursor: pointer;
+      }
+
+      .nav-filter:hover {
+        background: #f4f4f5;
+        color: #18181b;
+      }
+
+      .nav-filter.active {
+        background: #eef6f3;
+        color: #087e70;
+      }
+
+      .sidebar-link {
+        width: 100%;
+        min-height: 42px;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        border-radius: 7px;
+        color: #52525b;
+        padding: 7px 10px;
+        font-size: 12.5px;
+        font-weight: 600;
+        text-decoration: none;
+        transition: background 0.15s ease, color 0.15s ease;
+      }
+
+      .sidebar-link:hover {
+        background: #f4f4f5;
+        color: #18181b;
+      }
+
+      .sidebar-link.active {
+        background: #eef6f3;
+        color: #087e70;
+      }
+
+      .sidebar-link[hidden] {
+        display: none;
+      }
+
+      .nav-icon {
+        width: 20px;
+        height: 20px;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid currentColor;
+        border-radius: 5px;
+        font-size: 9px;
+        font-weight: 800;
+      }
+
+      .sidebar-footer {
+        margin-top: auto;
+        border-top: 1px solid #f0f0f2;
+        padding-top: 12px;
+      }
+
+      .branch-toggle {
+        width: 100%;
+        min-height: 44px;
+        border: 1px solid #e4e4e7;
+        border-radius: 8px;
+        background: #fafafa;
+        color: #52525b;
+        font-size: 11px;
+        line-height: 1.35;
+        padding: 8px 9px;
+      }
+
+      .position-toggle {
+        width: 100%;
+        min-height: 38px;
+        margin-bottom: 8px;
+        border: 1px solid #e4e4e7;
+        border-radius: 8px;
+        background: #fff;
+        color: #52525b;
+        font: 600 12px "DM Sans", "Segoe UI", sans-serif;
+        cursor: pointer;
+      }
+
+      .position-toggle:hover {
+        border-color: #087e70;
+        color: #087e70;
+      }
+
+      #sidebar-position-dialog {
+        width: min(420px, calc(100vw - 32px));
+        border: 1px solid #e4e4e7;
+        border-radius: 12px;
+        background: #fff;
+        color: #18181b;
+        padding: 0;
+        box-shadow: 0 24px 60px rgba(24, 24, 27, 0.18);
+      }
+
+      #sidebar-position-dialog::backdrop {
+        background: rgba(24, 24, 27, 0.42);
+        backdrop-filter: blur(2px);
+      }
+
+      .position-dialog-content {
+        padding: 20px;
+      }
+
+      .position-dialog-content h2 {
+        font-size: 17px;
+        margin-bottom: 4px;
+      }
+
+      .position-dialog-content p {
+        color: #71717a;
+        font-size: 12px;
+        margin-bottom: 16px;
+      }
+
+      .position-options {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 10px;
+      }
+
+      .position-option {
+        min-height: 96px;
+        border: 1px solid #e4e4e7;
+        border-radius: 9px;
+        background: #fafafa;
+        color: #3f3f46;
+        font: 700 13px "DM Sans", "Segoe UI", sans-serif;
+        cursor: pointer;
+      }
+
+      .position-option.active {
+        border-color: #087e70;
+        background: #eef6f3;
+        color: #087e70;
+      }
+
+      .position-preview {
+        width: 58px;
+        height: 42px;
+        display: block;
+        margin: 0 auto 9px;
+        border: 1px solid #d4d4d8;
+        border-radius: 5px;
+        background: linear-gradient(90deg, #087e70 25%, #fff 25%);
+      }
+
+      .position-option[data-position="right"] .position-preview {
+        background: linear-gradient(270deg, #087e70 25%, #fff 25%);
+      }
+
+      .position-dialog-actions {
+        display: flex;
+        justify-content: flex-end;
+        margin-top: 16px;
+      }
+
+      .position-dialog-close {
+        min-height: 38px;
+        border: 1px solid #e4e4e7;
+        border-radius: 8px;
+        background: #fff;
+        color: #52525b;
+        padding: 0 14px;
+        font: 600 12px "DM Sans", "Segoe UI", sans-serif;
+        cursor: pointer;
+      }
+
+      body.sidebar-right .dashboard-sidebar {
+        right: 0;
+        left: auto;
+        border-right: 0;
+        border-left: 1px solid #e4e4e7;
+      }
+
+      body.sidebar-right #app-frame {
+        right: 248px;
+        left: 0;
+        width: calc(100vw - 248px);
+      }
+
+      body.sidebar-right .sidebar-toggle {
+        right: 260px;
+        left: auto;
+      }
+
+      body.sidebar-right.sidebar-collapsed .dashboard-sidebar {
+        transform: translateX(100%);
+      }
+
+      body.sidebar-right.sidebar-collapsed .sidebar-toggle {
+        right: 12px;
+        left: auto;
+      }
+
+      body.sidebar-right.sidebar-collapsed #app-frame {
+        right: 0;
+        left: 0;
+        width: 100vw;
+      }
+
+      .dashboard-shell {
+        min-height: 100vh;
+        margin-left: 248px;
+      }
+
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 10;
+        height: 64px;
+        display: flex;
+        align-items: center;
+        gap: 16px;
+        border-bottom: 1px solid #e4e4e7;
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(12px);
+        padding: 0 28px;
+      }
+
+      .mobile-menu {
+        display: none;
+      }
+
+      .topbar-title {
+        flex: 1;
+        min-width: 0;
+      }
+
+      .topbar-title span {
+        display: block;
+        color: #a1a1aa;
+        font-size: 11px;
+        margin-bottom: 2px;
+      }
+
+      .topbar-title strong {
+        display: block;
+        overflow: hidden;
+        color: #27272a;
+        font-size: 14px;
+        text-overflow: ellipsis;
+        white-space: nowrap;
+      }
+
+      .topbar-search {
+        position: relative;
+        width: 280px;
+      }
+
+      .topbar-search::before {
+        content: "";
+        position: absolute;
+        left: 12px;
+        top: 50%;
+        width: 12px;
+        height: 12px;
+        border: 1.5px solid #a1a1aa;
+        border-right-color: transparent;
+        border-bottom-color: transparent;
+        border-radius: 50%;
+        transform: translateY(-65%) rotate(-45deg);
+        pointer-events: none;
+      }
+
+      #menu-search {
+        height: 38px;
+        border: 1px solid #e4e4e7;
+        border-radius: 7px;
+        background: #fafafa;
+        padding: 0 12px 0 34px;
+        font-size: 12px;
+      }
+
+      .user-avatar {
+        width: 34px;
+        height: 34px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex: 0 0 auto;
+        border: 1px solid #e4e4e7;
+        border-radius: 50%;
+        background: #fff;
+        color: #52525b;
+        font-size: 11px;
+        font-weight: 800;
+      }
+
+      .dashboard-main {
+        width: min(1180px, calc(100% - 56px));
+        margin: 0 auto;
+        padding: 28px 0 36px;
+      }
+
+      .menu-toolbar {
+        width: 100%;
+        margin-bottom: 18px;
+      }
+
+      .menu-heading h2 {
+        font-size: 24px;
+        letter-spacing: -0.03em;
+      }
+
+      .menu-heading p {
+        margin-top: 5px;
+        color: #71717a;
+      }
+
+      .menu {
+        width: 100%;
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+        gap: 12px;
+      }
+
+      .menu-card {
+        min-height: 118px;
+        grid-template-columns: 38px minmax(0, 1fr) 18px;
+        grid-template-rows: auto auto 1fr;
+        column-gap: 12px;
+        border: 1px solid #e4e4e7;
+        border-radius: 9px;
+        background: #fff;
+        box-shadow: 0 1px 2px rgba(24, 24, 27, 0.03);
+        padding: 16px;
+      }
+
+      .menu-card:hover {
+        border-color: #a7d1c5;
+        box-shadow: 0 8px 24px rgba(24, 24, 27, 0.07);
+        transform: translateY(-1px);
+      }
+
+      .card-icon {
+        width: 38px;
+        height: 38px;
+        border: 1px solid #e4e4e7;
+        border-radius: 8px;
+        background: #fafafa;
+        color: #52525b;
+      }
+
+      .menu-card:hover .card-icon {
+        border-color: #087e70;
+        background: #087e70;
+        color: #fff;
+      }
+
+      .card-title {
+        grid-column: 2;
+        font-size: 13px;
+      }
+
+      .card-desc {
+        grid-column: 2;
+        margin-top: 2px;
+        color: #71717a;
+        font-size: 11.5px;
+      }
+
+      .card-arrow {
+        grid-column: 3;
+        grid-row: 1;
+        align-self: start;
+        margin: 4px 0 0;
+        color: #a1a1aa;
+        font-size: 14px;
+      }
+
+      .empty-state {
+        width: 100%;
+      }
+
+      .footer-text {
+        width: 100%;
+        margin-top: 24px;
+        border-top: 1px solid #e4e4e7;
+      }
+
+      @media (max-width: 1040px) {
+        .menu {
+          grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+      }
+
+      @media (max-width: 760px) {
+        .dashboard-sidebar {
+          display: none;
+        }
+
+        .sidebar-toggle {
+          left: 12px;
+        }
+
+        #app-frame {
+          left: 0;
+          width: 100vw;
+          min-width: 0;
+        }
+
+        body.nav-open .dashboard-sidebar {
+          display: flex;
+          width: 248px;
+          box-shadow: 16px 0 40px rgba(24, 24, 27, 0.12);
+        }
+
+        body.sidebar-right.nav-open .dashboard-sidebar {
+          right: 0;
+          left: auto;
+        }
+
+        body.sidebar-right .sidebar-toggle {
+          right: 12px;
+          left: auto;
+        }
+
+        .dashboard-shell {
+          margin-left: 0;
+        }
+
+        .topbar {
+          padding: 0 16px;
+        }
+
+        .mobile-menu {
+          width: 36px;
+          height: 36px;
+          display: flex;
+          align-items: center;
+          justify-content: center;
+          border: 1px solid #e4e4e7;
+          border-radius: 7px;
+          background: #fff;
+          color: #52525b;
+        }
+
+        .topbar-search {
+          width: min(220px, 42vw);
+        }
+
+        .dashboard-main {
+          width: calc(100% - 32px);
+          padding-top: 22px;
+        }
+      }
+
+      @media (max-width: 560px) {
+        .topbar-title span,
+        .user-avatar {
+          display: none;
+        }
+
+        .topbar-title strong {
+          font-size: 12px;
+        }
+
+        .topbar-search {
+          flex: 1;
+          width: auto;
+        }
+
+        .menu {
+          grid-template-columns: 1fr;
+        }
+
+        .menu-toolbar {
+          align-items: flex-start;
+        }
+      }
     </style>
   </head>
   <body>
-    <main id="menu-view">
-      <header class="brand">
-        <img
-          src="assets/fafYb6c.png"
-          alt="Logo Comercial Insular"
-        />
-        <div class="brand-copy">
-          <div class="welcome-badge">Portal Comercial</div>
-          <h1 id="portal-company-name">Comercial Insular de los Fuertes</h1>
-          <p>Roatán, Islas de la Bahía</p>
+    <div id="menu-view">
+      <button id="sidebar-toggle" class="sidebar-toggle" type="button" aria-label="Ocultar barra de menú" aria-expanded="true">‹</button>
+      <aside class="dashboard-sidebar" aria-label="Navegación principal">
+        <div class="sidebar-brand">
+          <img src="assets/fafYb6c.png" alt="Comercial Insular" />
+          <div class="sidebar-brand-copy">
+            <strong>Comercial Insular</strong>
+            <span>Portal administrativo</span>
+          </div>
+        </div>
+
+        <nav class="sidebar-nav">
+          <span class="nav-label">Menú</span>
+          <a class="sidebar-link" href="App_Constancia_Automatica_v2.html" onclick="return abrirApp('App_Constancia_Automatica_v2.html')" data-title="Constancia de Licencia">
+            <span class="nav-icon">C</span>Constancia de Licencia
+          </a>
+          <a class="sidebar-link active" href="dni.html" onclick="return abrirApp('dni.html')" data-title="Escáner DNI">
+            <span class="nav-icon">ID</span>Escáner DNI
+          </a>
+          <a class="sidebar-link" href="Cotizacion.html" onclick="return abrirApp('Cotizacion.html')" data-title="Cotización de Contado">
+            <span class="nav-icon">Q</span>Cotización de Contado
+          </a>
+          <a class="sidebar-link" href="Cotizacion_credito.html" onclick="return abrirApp('Cotizacion_credito.html')" data-title="Cotización de Crédito">
+            <span class="nav-icon">CC</span>Cotización de Crédito
+          </a>
+          <a class="sidebar-link" href="precios.html" onclick="return abrirApp('precios.html')" data-title="Precios">
+            <span class="nav-icon">$</span>Precios
+          </a>
+          <a class="sidebar-link" href="entregas.html" onclick="return abrirApp('entregas.html')" data-title="Entregas">
+            <span class="nav-icon">→</span>Entregas
+          </a>
+          <a class="sidebar-link" href="crediprecio.html" onclick="return abrirApp('crediprecio.html')" data-title="Crediprecio">
+            <span class="nav-icon">CR</span>Crediprecio
+          </a>
+          <a class="sidebar-link" href="ADEMDUM.html" onclick="return abrirApp('ADEMDUM.html')" data-title="Adéndum">
+            <span class="nav-icon">AD</span>Adéndum
+          </a>
+          <a class="sidebar-link" href="permiso.html" onclick="return abrirApp('permiso.html')" data-title="Permiso">
+            <span class="nav-icon">P</span>Permiso
+          </a>
+          <a class="sidebar-link" href="midato.html" onclick="return abrirApp('midato.html')" data-title="Mis datos">
+            <span class="nav-icon">MD</span>Mis datos
+          </a>
+          <a class="sidebar-link" href="Form%20IP-800%20V5%20pdf%20(2).pdf" onclick="return abrirApp('Form%20IP-800%20V5%20pdf%20(2).pdf')" data-title="Formulario IP-800">
+            <span class="nav-icon">IP</span>Formulario IP-800
+          </a>
+        </nav>
+
+        <div class="sidebar-footer">
+          <button id="position-toggle" class="position-toggle" type="button">Posición del menú</button>
           <button id="branch-toggle" class="branch-toggle" type="button" onclick="cambiarSucursal()"></button>
         </div>
-      </header>
+      </aside>
 
-      <div class="menu-toolbar">
-        <div class="menu-heading">
-          <h2>Herramientas de trabajo</h2>
-          <p>Aplicaciones, consultas y documentos</p>
+      <section class="dashboard-shell">
+        <main class="dashboard-main" aria-label="Aplicación seleccionada"></main>
+      </section>
+    </div>
+
+    <dialog id="sidebar-position-dialog" aria-labelledby="sidebar-position-title">
+      <div class="position-dialog-content">
+        <h2 id="sidebar-position-title">Posición del menú</h2>
+        <p>Elige dónde debe aparecer la barra de navegación.</p>
+        <div class="position-options">
+          <button class="position-option active" type="button" data-position="left">
+            <span class="position-preview"></span>
+            Izquierda
+          </button>
+          <button class="position-option" type="button" data-position="right">
+            <span class="position-preview"></span>
+            Derecha
+          </button>
         </div>
-        <div class="search-wrap">
-          <input id="menu-search" type="search" placeholder="Buscar herramienta..." aria-label="Buscar herramienta" />
+        <div class="position-dialog-actions">
+          <button id="position-dialog-close" class="position-dialog-close" type="button">Cerrar</button>
         </div>
       </div>
-
-      <div class="menu">
-        <a
-          class="menu-card"
-          href="App_Constancia_Automatica_v2.html"
-          onclick="return abrirApp('App_Constancia_Automatica_v2.html')"
-        >
-          <div class="card-icon">C</div>
-          <div class="card-title">Constancia de Licencia</div>
-          <div class="card-desc">
-            Generar constancia de responsabilidad para motocicletas vendidas.
-          </div>
-          <span class="card-arrow">Abrir &rarr;</span>
-        </a>
-
-        <a class="menu-card" href="dni.html" onclick="return abrirApp('dni.html')">
-          <div class="card-icon">ID</div>
-          <div class="card-title">Escáner DNI</div>
-          <div class="card-desc">
-            Digitalizar y exportar documento de identidad en tamaño carta o PDF.
-          </div>
-          <span class="card-arrow">Abrir &rarr;</span>
-        </a>
-
-        <a class="menu-card" href="Cotizacion.html" onclick="return abrirApp('Cotizacion.html')">
-          <div class="card-icon">Q</div>
-          <div class="card-title">Cotización de Contado</div>
-          <div class="card-desc">
-            Crear cotizaciones formales con productos, precios y totales automáticos.
-          </div>
-          <span class="card-arrow">Abrir &rarr;</span>
-        </a>
-
-        <a class="menu-card" href="Cotizacion_credito.html" onclick="return abrirApp('Cotizacion_credito.html')">
-          <div class="card-icon">CC</div>
-          <div class="card-title">Cotización de Crédito</div>
-          <div class="card-desc">
-            Revisar productos con cuotas, valor de cuota y total final para clientes.
-          </div>
-          <span class="card-arrow">Abrir &rarr;</span>
-        </a>
-
-        <a class="menu-card" href="precios.html" onclick="return abrirApp('precios.html')">
-          <div class="card-icon">$</div>
-          <div class="card-title">Precios</div>
-          <div class="card-desc">
-            Consultar la lista actualizada de precios y tarifas de productos.
-          </div>
-          <span class="card-arrow">Abrir &rarr;</span>
-        </a>
-
-        <a class="menu-card" href="gestion.html" onclick="return abrirApp('gestion.html')">
-          <div class="card-icon">G</div>
-          <div class="card-title">Gestión de llamada</div>
-          <div class="card-desc">
-            Registrar y dar seguimiento a gestiones de llamadas.
-          </div>
-          <span class="card-arrow">Abrir &rarr;</span>
-        </a>
-
-        <a class="menu-card" href="entregas.html" onclick="return abrirApp('entregas.html')">
-          <div class="card-icon">→</div>
-          <div class="card-title">Entregas</div>
-          <div class="card-desc">
-            Gestionar entregas realizadas, parciales y canceladas con comentarios de actualización.
-          </div>
-          <span class="card-arrow">Abrir &rarr;</span>
-        </a>
-
-        <a class="menu-card" href="crediprecio.html" onclick="return abrirApp('crediprecio.html')">
-          <div class="card-icon">CR</div>
-          <div class="card-title">Crediprecio</div>
-          <div class="card-desc">
-            Calcular y consultar planes de financiamiento y cuotas de crédito.
-          </div>
-          <span class="card-arrow">Abrir &rarr;</span>
-        </a>
-
-        <a class="menu-card" href="ADEMDUM.html" onclick="return abrirApp('ADEMDUM.html')">
-          <div class="card-icon">AD</div>
-          <div class="card-title">Adéndum</div>
-          <div class="card-desc">
-            Documento de aceptación para venta de celulares al crédito con Knox Guard.
-          </div>
-          <span class="card-arrow">Abrir &rarr;</span>
-        </a>
-
-        <a class="menu-card" href="permiso.html" onclick="return abrirApp('permiso.html')">
-          <div class="card-icon">P</div>
-          <div class="card-title">Permiso</div>
-          <div class="card-desc">
-            Revisar y gestionar el formulario de permiso relacionado con la operación.
-          </div>
-          <span class="card-arrow">Abrir &rarr;</span>
-        </a>
-
-        <a
-          class="menu-card"
-          href="midato.html"
-          onclick="return abrirApp('midato.html')"
-        >
-          <div class="card-icon">MD</div>
-          <div class="card-title">Mis datos</div>
-          <div class="card-desc">
-            Consultar y administrar la información personal registrada.
-          </div>
-          <span class="card-arrow">Abrir &rarr;</span>
-        </a>
-
-        <a
-          class="menu-card"
-          href="Form%20IP-800%20V5%20pdf%20(2).pdf"
-          onclick="return abrirApp('Form%20IP-800%20V5%20pdf%20(2).pdf')"
-        >
-          <div class="card-icon">IP</div>
-          <div class="card-title">Formulario IP-800</div>
-          <div class="card-desc">
-            Abrir el formato oficial PDF del IP-800 V5 para revisión e impresión.
-          </div>
-          <span class="card-arrow">Abrir &rarr;</span>
-        </a>
-      </div>
-
-      <div id="empty-state" class="empty-state" role="status">No se encontraron herramientas con ese nombre.</div>
-
-      <div class="footer-text">
-        Sistema de Documentos Internos &nbsp;&bull;&nbsp; <span id="portal-footer-company">Comercial Insular de los Fuertes</span>
-      </div>
-    </main>
+    </dialog>
 
     <button id="btn-back" onclick="volverMenu()">&#8592; Volver al Menú</button>
     <iframe id="app-frame" title="Aplicación"></iframe>
 
     <script>
       const SUCURSAL_KEY = "comercial_insular_sucursal";
+      const SIDEBAR_POSITION_KEY = "comercial_insular_sidebar_position";
       const SUCURSALES = {
         fuertes: {
           nombre: "Comercial Insular de los Fuertes",
@@ -629,13 +1178,15 @@
       };
       const branchToggle = document.getElementById("branch-toggle");
       const companyName = document.getElementById("portal-company-name");
-      const footerCompany = document.getElementById("portal-footer-company");
-      const menuSearch = document.getElementById("menu-search");
-      const menuCards = [...document.querySelectorAll(".menu-card")];
-      const emptyState = document.getElementById("empty-state");
+      const sidebarLinks = [...document.querySelectorAll(".sidebar-link")];
       const frame = document.getElementById("app-frame");
       const btnBack = document.getElementById("btn-back");
       const menuView = document.getElementById("menu-view");
+      const sidebarToggle = document.getElementById("sidebar-toggle");
+      const positionToggle = document.getElementById("position-toggle");
+      const positionDialog = document.getElementById("sidebar-position-dialog");
+      const positionClose = document.getElementById("position-dialog-close");
+      const positionOptions = [...document.querySelectorAll(".position-option")];
       let appAbierta = false;
       let urlActual = "";
 
@@ -647,8 +1198,7 @@
 
       function actualizarSucursal() {
         const sucursal = SUCURSALES[obtenerSucursal()];
-        companyName.textContent = sucursal.nombre;
-        footerCompany.textContent = sucursal.nombre;
+        if (companyName) companyName.textContent = sucursal.nombre;
         document.title = `Sistema ${sucursal.nombre}`;
         branchToggle.textContent = `Sucursal: ${sucursal.etiqueta} / Cambiar a ${sucursal.alternativa}`;
         branchToggle.setAttribute("aria-label", `Sucursal actual: ${sucursal.etiqueta}. Cambiar a ${sucursal.alternativa}`);
@@ -660,6 +1210,7 @@
           obtenerSucursal() === "fuertes" ? "coxen-hole" : "fuertes",
         );
         actualizarSucursal();
+        if (urlActual) abrirAppUrl(new URL(urlActual).pathname.split("/").pop(), false);
       }
 
       if (!localStorage.getItem(SUCURSAL_KEY)) {
@@ -674,63 +1225,94 @@
 
       actualizarSucursal();
 
-      menuSearch.addEventListener("input", () => {
-        const query = menuSearch.value.trim().toLocaleLowerCase("es");
-        let visibleCards = 0;
+      function obtenerPosicionMenu() {
+        return localStorage.getItem(SIDEBAR_POSITION_KEY) === "right" ? "right" : "left";
+      }
 
-        menuCards.forEach((card) => {
-          const matches = card.textContent.toLocaleLowerCase("es").includes(query);
-          card.hidden = !matches;
-          if (matches) visibleCards++;
+      function aplicarPosicionMenu(position) {
+        document.body.classList.toggle("sidebar-right", position === "right");
+        positionOptions.forEach((option) => {
+          option.classList.toggle("active", option.dataset.position === position);
         });
+      }
 
-        emptyState.style.display = visibleCards ? "none" : "block";
+      aplicarPosicionMenu(obtenerPosicionMenu());
+
+      positionToggle.addEventListener("click", () => {
+        positionDialog.showModal();
       });
+
+      positionClose.addEventListener("click", () => positionDialog.close());
+
+      positionDialog.addEventListener("click", (event) => {
+        if (event.target === positionDialog) positionDialog.close();
+      });
+
+      positionOptions.forEach((option) => {
+        option.addEventListener("click", () => {
+          const position = option.dataset.position;
+          localStorage.setItem(SIDEBAR_POSITION_KEY, position);
+          aplicarPosicionMenu(position);
+          positionDialog.close();
+        });
+      });
+
+      sidebarToggle.addEventListener("click", () => {
+        if (window.matchMedia("(max-width: 760px)").matches) {
+          const open = document.body.classList.toggle("nav-open");
+          sidebarToggle.textContent = open ? "‹" : "›";
+          sidebarToggle.setAttribute("aria-expanded", String(open));
+          sidebarToggle.setAttribute("aria-label", open ? "Ocultar barra de menú" : "Abrir barra de menú");
+          return;
+        }
+
+        const collapsed = document.body.classList.toggle("sidebar-collapsed");
+        sidebarToggle.textContent = collapsed ? "›" : "‹";
+        sidebarToggle.setAttribute("aria-expanded", String(!collapsed));
+        sidebarToggle.setAttribute("aria-label", collapsed ? "Abrir barra de menú" : "Ocultar barra de menú");
+      });
+
+      if (window.matchMedia("(max-width: 760px)").matches) {
+        sidebarToggle.textContent = "›";
+        sidebarToggle.setAttribute("aria-expanded", "false");
+        sidebarToggle.setAttribute("aria-label", "Abrir barra de menú");
+      }
 
       function mostrarMenu() {
         actualizarSucursal();
-        appAbierta = false;
-        frame.style.display = "none";
-        frame.removeAttribute("src");
-        btnBack.style.display = "none";
-        menuView.style.display = "flex";
-        document.body.classList.remove("app-open");
-        urlActual = "";
-        window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+        abrirAppUrl("dni.html", false);
       }
 
       function abrirApp(url) {
         if (!url) return false;
+        abrirAppUrl(url, true);
+        document.body.classList.remove("nav-open");
+        return false;
+      }
 
+      function abrirAppUrl(url, addHistory) {
         const appUrl = new URL(url, window.location.href);
         appUrl.searchParams.set("sucursal", obtenerSucursal());
         urlActual = appUrl.href;
         appAbierta = true;
         frame.src = urlActual;
         frame.style.display = "block";
-        btnBack.style.display = "block";
-        menuView.style.display = "none";
-        document.body.classList.add("app-open");
+        menuView.style.display = "block";
+        document.body.classList.remove("app-open");
 
-        // Registra la apertura para que el botón Atrás del navegador
-        // vuelva al menú en lugar de dejar la página en un estado desplazado.
-        if (!history.state || history.state.portalApp !== urlActual) {
-          history.pushState({ portalApp: urlActual }, "", "#" + encodeURIComponent(urlActual));
+        const selected = sidebarLinks.find((link) => link.getAttribute("href") === url);
+        sidebarLinks.forEach((link) => link.classList.remove("active"));
+        if (selected) {
+          selected.classList.add("active");
         }
-        return false;
-      }
 
-      function volverMenu() {
-        if (history.state && history.state.portalApp) {
-          history.back();
-        } else {
-          mostrarMenu();
+        if (addHistory && (!history.state || history.state.portalApp !== urlActual)) {
+          history.pushState({ portalApp: urlActual }, "", "#" + encodeURIComponent(urlActual));
         }
       }
 
       window.addEventListener("popstate", (event) => {
         if (event.state && event.state.portalApp) {
-          // Si se navega entre estados de aplicaciones, conserva el marco estable.
           const nuevaUrl = event.state.portalApp;
           if (nuevaUrl !== urlActual) {
             urlActual = nuevaUrl;
@@ -738,20 +1320,24 @@
           }
           appAbierta = true;
           frame.style.display = "block";
-          btnBack.style.display = "block";
-          menuView.style.display = "none";
-          document.body.classList.add("app-open");
+          const currentPath = new URL(nuevaUrl).pathname;
+          const selected = sidebarLinks.find((link) => currentPath.endsWith(link.getAttribute("href")));
+          sidebarLinks.forEach((link) => link.classList.remove("active"));
+          if (selected) {
+            selected.classList.add("active");
+          }
         } else {
           mostrarMenu();
         }
       });
 
-      // Evita restauraciones de scroll horizontal que desplazan el portal.
       window.addEventListener("pageshow", () => {
         if (!appAbierta) {
-          window.scrollTo({ top: 0, left: 0, behavior: "auto" });
+          abrirAppUrl("dni.html", false);
         }
       });
+
+      abrirAppUrl("dni.html", false);
     </script>
   </body>
 </html>
