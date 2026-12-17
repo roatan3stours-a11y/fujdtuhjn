@@ -896,6 +896,8 @@
         addField("Artículo", record.article);
         addField("Celular de quien recibe", record.receiverPhone);
         addField("Dirección de entrega", record.receiverAddress, true);
+        const updates = Array.isArray(record.deliveryUpdates) ? record.deliveryUpdates : [];
+        addField("Comentario", updates.at(-1)?.comment, true);
 
         const signatures = document.createElement("div");
         signatures.className = "print-signatures";
