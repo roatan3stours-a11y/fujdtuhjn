@@ -43,11 +43,8 @@
       button { cursor: pointer; }
       #delivery-print { display: none; }
 
-      .layout {
-        display: grid;
-        grid-template-columns: 238px minmax(0, 1fr);
-        min-height: 100vh;
-      }
+      .layout { min-height: 100vh; }
+      .layout > .sidebar { display: none !important; }
       .sidebar {
         position: sticky;
         top: 0;
@@ -108,7 +105,8 @@
         letter-spacing: 1.2px;
         text-transform: uppercase;
       }
-      .top-actions { display: flex; gap: 9px; }
+      .top-actions { display: flex; flex-wrap: wrap; gap: 9px; }
+      .top-actions .button { max-width: 230px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
       .button {
         min-height: 42px;
@@ -326,8 +324,9 @@
         .nav { grid-template-columns: repeat(2, 1fr); margin: 0; }
         .nav a { min-height: 38px; }
         .nav a span { display: inline; }
-        .topline { align-items: flex-start; }
-        .top-actions .button:first-child { display: none; }
+        .topline { align-items: flex-start; flex-direction: column; }
+        .top-actions { width: 100%; }
+        #refresh-button { display: none; }
         .stats { grid-template-columns: repeat(2, 1fr); }
         .toolbar { align-items: stretch; flex-direction: column-reverse; }
         .search { width: 100%; }
@@ -484,6 +483,41 @@
             break-before: page;
             page-break-before: always;
           }
+
+          .sales-note {
+            min-height: 11in;
+            padding: 0.75in;
+            color: #172033;
+            font-family: Arial, sans-serif;
+          }
+
+          .sales-note-header {
+            padding-bottom: 24px;
+            border-bottom: 2px solid #147d64;
+            text-align: center;
+          }
+
+          .sales-note-logo {
+            display: block;
+            width: min(320px, 100%);
+            height: 100px;
+            margin: 0 auto 18px;
+            object-fit: contain;
+          }
+
+          .sales-note-header h1 { margin: 0; color: #172033; font-size: 25px; }
+          .sales-note-details { display: grid; gap: 24px; margin-top: 40px; }
+          .sales-note-field { padding-bottom: 12px; border-bottom: 1px solid #cfd7d5; }
+          .sales-note-label {
+            display: block;
+            margin-bottom: 8px;
+            color: #596970;
+            font-size: 12px;
+            font-weight: 700;
+            text-transform: uppercase;
+          }
+          .sales-note-value { font-size: 19px; }
+          .sales-note-seller { font-size: 30px; font-weight: 800; }
         }
     </style>
   </head>
@@ -508,6 +542,7 @@
             <p id="summary-label">Información administrada desde Control de entregas</p>
           </div>
           <div class="top-actions">
+            <button class="button" id="seller-button" type="button">Registrar vendedor</button>
             <button class="button" id="refresh-button" type="button">Actualizar</button>
             <button class="button" id="new-delivery-button" type="button">＋ Nueva entrega</button>
             <button class="button primary" id="export-button" type="button">Exportar CSV</button>
@@ -655,10 +690,33 @@
       </form>
     </dialog>
 
+    <dialog id="seller-dialog" aria-labelledby="seller-dialog-title">
+      <div class="dialog-header">
+        <div>
+          <h2 id="seller-dialog-title">Registrar vendedor</h2>
+          <p>El nombre se guardará en este dispositivo.</p>
+        </div>
+        <button class="close" id="close-seller-dialog" type="button" aria-label="Cerrar">&times;</button>
+      </div>
+      <form id="seller-form">
+        <div class="dialog-body">
+          <div class="field">
+            <label for="seller-name">Nombre del vendedor *</label>
+            <input id="seller-name" type="text" maxlength="120" autocomplete="name" required />
+          </div>
+        </div>
+        <div class="dialog-actions">
+          <button class="button" id="cancel-seller-dialog" type="button">Cancelar</button>
+          <button class="button primary" type="submit">Guardar vendedor</button>
+        </div>
+      </form>
+    </dialog>
+
     <script>
       const DB_NAME = "comercial-insular-seguimiento";
       const DB_VERSION = 2;
       const STORE_NAME = "registros";
+      const SELLER_STORAGE_KEY = "comercial-insular-vendedor";
       const statusLabels = {
         pending: "Pendiente",
         realized: "Realizada",
@@ -670,11 +728,17 @@
       let deliveries = [];
       let editingRecord = null;
       let statusFilter = "todos";
+      let sellerName = localStorage.getItem(SELLER_STORAGE_KEY) || "";
+      let pendingPrintAction = null;
 
       const dialog = document.getElementById("delivery-dialog");
       const form = document.getElementById("delivery-form");
       const newDialog = document.getElementById("new-delivery-dialog");
       const newForm = document.getElementById("new-delivery-form");
+      const sellerDialog = document.getElementById("seller-dialog");
+      const sellerForm = document.getElementById("seller-form");
+      const sellerNameInput = document.getElementById("seller-name");
+      const sellerButton = document.getElementById("seller-button");
       const searchInput = document.getElementById("search");
       const errorNotice = document.getElementById("error-notice");
 
@@ -749,6 +813,25 @@
         errorNotice.classList.remove("visible");
       }
 
+      function updateSellerButton() {
+        sellerButton.textContent = sellerName ? `Vendedor: ${sellerName}` : "Registrar vendedor";
+      }
+
+      function openSellerDialog(printAction = null) {
+        pendingPrintAction = printAction;
+        sellerNameInput.value = sellerName;
+        sellerDialog.showModal();
+        sellerNameInput.focus();
+      }
+
+      function printWithSeller(action) {
+        if (!sellerName) {
+          openSellerDialog(action);
+          return;
+        }
+        action();
+      }
+
       function render() {
         const query = searchInput.value.trim().toLocaleLowerCase("es");
         const visible = deliveries
@@ -792,6 +875,7 @@
               <div class="actions">
                 <button class="icon-button" type="button" data-action="update" data-id="${escapeText(record.id)}">Actualizar</button>
                 <button class="icon-button" type="button" data-action="print" data-id="${escapeText(record.id)}">Imprimir</button>
+                ${status === "pending" ? `<button class="icon-button" type="button" data-action="sales-note" data-id="${escapeText(record.id)}">Nota de vendido</button>` : ""}
               </div>
             </td>`;
           rows.append(row);
@@ -1008,6 +1092,52 @@
         document.body.append(checklistFrame);
       }
 
+      function printSalesNote(record) {
+        const note = document.createElement("section");
+        note.className = "sales-note";
+        const heading = document.createElement("header");
+        heading.className = "sales-note-header";
+        const logo = document.createElement("img");
+        logo.className = "sales-note-logo";
+        logo.src = new URL("1.jpg", document.baseURI).href;
+        logo.alt = "Molineros";
+        const title = document.createElement("h1");
+        title.textContent = "NOTA DE VENDIDO";
+        heading.append(logo, title);
+
+        const details = document.createElement("div");
+        details.className = "sales-note-details";
+        const addField = (label, value, emphasized = false) => {
+          const field = document.createElement("div");
+          field.className = "sales-note-field";
+          const fieldLabel = document.createElement("span");
+          fieldLabel.className = "sales-note-label";
+          fieldLabel.textContent = label;
+          const fieldValue = document.createElement("div");
+          fieldValue.className = `sales-note-value${emphasized ? " sales-note-seller" : ""}`;
+          fieldValue.textContent = value || "—";
+          field.append(fieldLabel, fieldValue);
+          details.append(field);
+        };
+        addField("Nombre del cliente", record.name);
+        addField("Identidad del cliente", record.customerId);
+        addField("Artículo", record.article);
+        addField("Fecha", formatDate(record.date));
+        addField("Vendedor", sellerName, true);
+        note.append(heading, details);
+
+        const deliveryPrint = document.getElementById("delivery-print");
+        deliveryPrint.replaceChildren(note);
+        const printWhenReady = () => requestAnimationFrame(() => requestAnimationFrame(() => window.print()));
+        if (logo.complete) {
+          if (logo.naturalWidth) printWhenReady();
+          else showError("No se pudo cargar 1.jpg para la nota de vendido.");
+        } else {
+          logo.addEventListener("load", printWhenReady, { once: true });
+          logo.addEventListener("error", () => showError("No se pudo cargar 1.jpg para la nota de vendido."), { once: true });
+        }
+      }
+
       function exportCSV() {
         const headers = ["Cliente", "ID cliente", "Artículo", "Dirección", "Celular recibe", "Fecha", "Estado", "Comentario"];
         const rows = deliveries.map((record) => {
@@ -1045,6 +1175,32 @@
         render();
       });
       searchInput.addEventListener("input", render);
+      sellerButton.addEventListener("click", () => openSellerDialog());
+      document.getElementById("close-seller-dialog").addEventListener("click", () => {
+        pendingPrintAction = null;
+        sellerDialog.close();
+      });
+      document.getElementById("cancel-seller-dialog").addEventListener("click", () => {
+        pendingPrintAction = null;
+        sellerDialog.close();
+      });
+      sellerDialog.addEventListener("close", () => { pendingPrintAction = null; });
+      sellerForm.addEventListener("submit", (event) => {
+        event.preventDefault();
+        const name = sellerNameInput.value.trim();
+        if (!name) return;
+        try {
+          localStorage.setItem(SELLER_STORAGE_KEY, name);
+          sellerName = name;
+          updateSellerButton();
+          const printAction = pendingPrintAction;
+          pendingPrintAction = null;
+          sellerDialog.close();
+          if (printAction) printAction();
+        } catch (error) {
+          showError("No se pudo guardar el nombre del vendedor en este dispositivo.");
+        }
+      });
       document.getElementById("refresh-button").addEventListener("click", refreshRecords);
       document.getElementById("new-delivery-button").addEventListener("click", openNewDelivery);
       document.getElementById("export-button").addEventListener("click", exportCSV);
@@ -1059,13 +1215,18 @@
         if (!record) return;
         if (button.dataset.action === "update") openUpdate(record);
         if (button.dataset.action === "print") {
-          printDelivery(record, {
-            status: normalizedStatus(record),
-            printDate: today(),
-            deliveredBy: "",
-            receivedBy: "",
-            comment: "",
+          printWithSeller(() => {
+            printDelivery(record, {
+              status: normalizedStatus(record),
+              printDate: today(),
+              deliveredBy: sellerName,
+              receivedBy: "",
+              comment: "",
+            });
           });
+        }
+        if (button.dataset.action === "sales-note" && normalizedStatus(record) === "pending") {
+          printWithSeller(() => printSalesNote(record));
         }
       });
 
@@ -1130,6 +1291,7 @@
         }
       });
 
+      updateSellerButton();
       openDatabase()
         .then((db) => {
           database = db;
